@@ -8,6 +8,7 @@ declare global {
   interface Window {
     AFRAME?: any;
     __onTourSceneChange?: (sceneId: string) => void;
+    __onTourInfoHotspotClick?: (dataId: string, tab: 'history' | 'current') => void;
   }
   namespace JSX {
     interface IntrinsicElements {
@@ -38,6 +39,42 @@ const getScenePlaceholder = (scene: SceneData) => {
     "r06-belok-kiri": "/gambar/thumb-r06-belok-kiri.jpg",
     "r07-menuju-pemakaman": "/gambar/thumb-r07-menuju-makam.jpg",
     "r08-pemakaman": "/gambar/thumb-r08-pemakaman.jpg",
+    "r09-menuju-platter-cafe": "/gambar/thumb-r09-menuju-platter.jpg",
+    "r10-platter-cafe": "/gambar/thumb-r10-platter.jpg",
+    "r11-dalam-platter-cafe": "/gambar/thumb-r11-dalam-platter.jpg",
+    "r12-menuju-bastion-timur-laut": "/gambar/thumb-r12-menuju-bastion.jpg",
+    "r13-bastion-timur-laut": "/gambar/thumb-r13-bastion.jpg",
+    "r14-isi-bastion-timur-laut": "/gambar/thumb-r14-isi-bastion.jpg",
+    "r15-menuju-main-gate-sinema": "/gambar/thumb-r15-menuju-main-gate.jpg",
+    "r16-menuju-main-gate-sinema2": "/gambar/thumb-r16-menuju-main-gate-2.jpg",
+    "r17-menuju-main-gate-sinema3": "/gambar/thumb-r17-menuju-main-gate-3.jpg",
+    "r18-main-gate-sinema": "/gambar/thumb-r18-main-gate-sinema.jpg",
+    "r19-menuju-aviary": "/gambar/thumb-r19-menuju-aviary.jpg",
+    "r20-loket-tiket-aviary": "/gambar/thumb-r20-loket-aviary.jpg",
+    "r21-isi-aviary": "/gambar/thumb-r21-isi-aviary.jpg",
+    "r22-isi-aviary2": "/gambar/thumb-r22-isi-aviary2.jpg",
+    "r23-isi-aviary3": "/gambar/thumb-r23-isi-aviary3.jpg",
+    "r24-isi-aviary-4": "/gambar/thumb-r24-isi-aviary4.jpg",
+    "r25-isi-aviary5": "/gambar/thumb-r25-isi-aviary5.jpg",
+    "r26-menuju-barak": "/gambar/thumb-r26-menuju-barak.jpg",
+    "r27-isi-barak": "/gambar/thumb-r27-isi-barak.jpg",
+    "r28-isi-barak2": "/gambar/thumb-r28-isi-barak2.jpg",
+    "r29-isi-barak-hall-jembatan": "/gambar/thumb-r29-hall-jembatan.jpg",
+    "r30-isi-barak-menuju-mushola": "/gambar/thumb-r30-menuju-mushola.jpg",
+    "r31-mushola-bekas-dapur": "/gambar/thumb-r31-mushola.jpg",
+    "r32-menuju-keluar-ke-sayap-benteng": "/gambar/thumb-r32-keluar-sayap.jpg",
+    "r33-sayap-benteng": "/gambar/thumb-r33-sayap-benteng.jpg",
+    "r34-menuju-rumah-perwira": "/gambar/thumb-r34-menuju-rumah-perwira.jpg",
+    "r35-isi-rumah-perwira": "/gambar/thumb-r35-isi-rumah-perwira.jpg",
+    "r36-isi-rumah-perwira2": "/gambar/thumb-r36-isi-rumah-perwira2.jpg",
+    "r37-isi-rumah-perwira3": "/gambar/thumb-r37-isi-rumah-perwira3.jpg",
+    "r38-dari-mushola-menuju-bastion-barat-laut": "/gambar/thumb-r38-menuju-bastion-bl.jpg",
+    "r39-bastion-barat-laut": "/gambar/thumb-r39-bastion-bl.jpg",
+    "r40-menuju-lantai2-barak": "/gambar/thumb-r40-menuju-lt2.jpg",
+    "r41-isi-lantai2-barak": "/gambar/thumb-r41-isi-lt2.jpg",
+    "r42-dari-sayap-benteng-menuju-kaponier": "/gambar/thumb-r42-menuju-kaponier.jpg",
+    "r43-isi-kaponier": "/gambar/thumb-r43-isi-kaponier.jpg",
+    "r44-isi-kaponier2": "/gambar/thumb-r44-isi-kaponier2.jpg",
     "lapangan-utama": "/gambar/thumb-r01-gerbang-1.jpg",
   };
   return map[scene.id] || scene.imgAfter || "/gambar/thumb-r01-gerbang-1.jpg";
@@ -50,6 +87,7 @@ export default function AFrameViewer({ scene, onSceneChange, onHotspotClick, isG
   const [isMobile, setIsMobile] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const onSceneChangeRef = useRef(onSceneChange);
+  const onHotspotClickRef = useRef(onHotspotClick);
   const lastLoadedSceneIdRef = useRef<string>("");
 
   useEffect(() => {
@@ -79,7 +117,11 @@ export default function AFrameViewer({ scene, onSceneChange, onHotspotClick, isG
     onSceneChangeRef.current = onSceneChange;
   }, [onSceneChange]);
 
-  // Daftarkan global callback agar komponen A-Frame bisa memicu perpindahan scene React secara andal
+  useEffect(() => {
+    onHotspotClickRef.current = onHotspotClick;
+  }, [onHotspotClick]);
+
+  // Daftarkan global callback agar komponen A-Frame bisa memicu perpindahan scene & info hotspot React secara andal
   useEffect(() => {
     if (typeof window !== "undefined") {
       window.__onTourSceneChange = (targetScene: string) => {
@@ -87,10 +129,16 @@ export default function AFrameViewer({ scene, onSceneChange, onHotspotClick, isG
           onSceneChangeRef.current(targetScene);
         }
       };
+      window.__onTourInfoHotspotClick = (dataId: string, tab: 'history' | 'current') => {
+        if (onHotspotClickRef.current) {
+          onHotspotClickRef.current(dataId, tab);
+        }
+      };
     }
     return () => {
       if (typeof window !== "undefined") {
         delete window.__onTourSceneChange;
+        delete window.__onTourInfoHotspotClick;
       }
     };
   }, []);
@@ -111,6 +159,12 @@ export default function AFrameViewer({ scene, onSceneChange, onHotspotClick, isG
               const now = Date.now();
               if (now - lastClickTime < 500) return;
               lastClickTime = now;
+
+              const infoId = el.getAttribute('data-info-id');
+              if (infoId && typeof window !== 'undefined' && window.__onTourInfoHotspotClick) {
+                window.__onTourInfoHotspotClick(infoId, 'history');
+                return;
+              }
 
               const target = el.getAttribute('data-target');
               if (target && typeof window !== 'undefined' && window.__onTourSceneChange) {
@@ -341,23 +395,23 @@ export default function AFrameViewer({ scene, onSceneChange, onHotspotClick, isG
 
   if (!isMounted) {
     return (
-      <div className="w-full h-full bg-[#050705] flex flex-col items-center justify-center">
-        <Loader2 className="w-12 h-12 text-[#FD6842] animate-spin mb-4" />
-        <p className="text-[#8e998e] font-serif animate-pulse">Memuat Mesin 360...</p>
+      <div className="w-full h-full bg-[#04100C] flex flex-col items-center justify-center">
+        <Loader2 className="w-12 h-12 text-[#C85A64] animate-spin mb-4" />
+        <p className="text-[#EADBC0] font-serif animate-pulse">Memuat Mesin 360...</p>
       </div>
     );
   }
 
   return (
     <div 
-      className="w-full h-full absolute inset-0 z-0 bg-[#050705]"
+      className="w-full h-full absolute inset-0 z-0 bg-[#04100C]"
       onClick={ensurePlay}
       onTouchStart={ensurePlay}
     >
       {/* Badge Indikator Buffering Video 360° yang Halus */}
       {isBuffering && (
-        <div className="absolute top-24 left-1/2 -translate-x-1/2 sm:top-24 sm:left-auto sm:right-24 z-50 pointer-events-none flex items-center gap-2 bg-[#0c120c]/85 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 text-white/90 text-xs shadow-xl animate-pulse">
-          <Loader2 size={13} className="text-[#FD6842] animate-spin" />
+        <div className="absolute top-24 left-1/2 -translate-x-1/2 sm:top-24 sm:left-auto sm:right-24 z-50 pointer-events-none flex items-center gap-2 bg-[#061812]/85 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-[#F5EBD6]/20 text-[#FAF3E3] text-xs shadow-xl animate-pulse">
+          <Loader2 size={13} className="text-[#C85A64] animate-spin" />
           <span>Memuat Aliran Video 360°...</span>
         </div>
       )}
@@ -387,8 +441,10 @@ export default function AFrameViewer({ scene, onSceneChange, onHotspotClick, isG
             webkit-playsinline="true"
             preload="auto"
           />
-          <img id="arrow-icon" src="/gambar/hotspot-nav.svg" crossOrigin="anonymous" />
-          <img id="button-masuk-bg" src="/gambar/button-masuk-styled.png" crossOrigin="anonymous" />
+          <img id="arrow-icon" src="/gambar/hotspot-nav.svg" crossOrigin="anonymous" alt="" />
+          <img id="button-masuk-bg" src="/gambar/button-masuk-emerald.png" crossOrigin="anonymous" alt="" />
+          <img id="info-icon" src="/gambar/hotspot-info.svg" crossOrigin="anonymous" alt="" />
+          <img id="button-info-bg" src="/gambar/hotspot-info-bg.svg" crossOrigin="anonymous" alt="" />
         {/* @ts-ignore */}
         </a-assets>
 
@@ -411,69 +467,86 @@ export default function AFrameViewer({ scene, onSceneChange, onHotspotClick, isG
           visible={isVideoPlaying}
         ></a-videosphere>
 
-        {/* Render Hotspots Navigasi Pindah Ruangan Rapi, Proporsional & Responsif untuk HP & Laptop */}
-        {scene.sceneHotspots?.map((hotspot, idx) => {
-          const isLong = hotspot.text.length > 14;
-          const isMedium = hotspot.text.length > 8;
+        {/* Render Hotspots Navigasi & Informasi Secara Seragam dan Responsif */}
+        {[
+          ...(scene.sceneHotspots || []).map((spot, idx) => ({
+            key: `${scene.id}-hotspot-${idx}`,
+            kind: "scene" as const,
+            pitch: spot.pitch,
+            yaw: spot.yaw,
+            label: spot.text,
+            attrProps: { "data-target": spot.targetScene },
+            iconSrc: "#arrow-icon",
+            pillSrc: "#button-masuk-bg",
+            textColor: "#FFFFFF",
+            animDur: 1200,
+          })),
+          ...(scene.infoHotspots || []).map((spot, idx) => ({
+            key: `${scene.id}-info-hotspot-${idx}`,
+            kind: "info" as const,
+            pitch: spot.pitch,
+            yaw: spot.yaw,
+            label: spot.title,
+            attrProps: { "data-info-id": spot.dataId || scene.id },
+            iconSrc: "#info-icon",
+            pillSrc: "#button-info-bg",
+            textColor: "#FCF4EA",
+            animDur: 1400,
+          })),
+        ].map((item) => {
+          const isLong = item.label.length > 14;
+          const isMedium = item.label.length > 8;
+          const isInfo = item.kind === "info";
 
-          // Proporsi tombol yang rapi, pas dan tidak kebesaran di layar HP
-          const btnWidth = isMobile
-            ? (isLong ? "1.55" : isMedium ? "1.25" : "1.00")
-            : (isLong ? "1.90" : isMedium ? "1.50" : "1.20");
+          const btnWidth = isInfo
+            ? (isMobile ? (isLong ? "1.45" : isMedium ? "1.15" : "0.95") : (isLong ? "1.75" : isMedium ? "1.35" : "1.10"))
+            : (isMobile ? (isLong ? "1.55" : isMedium ? "1.25" : "1.00") : (isLong ? "1.90" : isMedium ? "1.50" : "1.20"));
 
-          const btnHeight = isMobile ? "0.34" : "0.40";
+          const btnHeight = isInfo ? (isMobile ? "0.31" : "0.36") : (isMobile ? "0.34" : "0.40");
+          const textWidth = isInfo
+            ? (isMobile ? (isLong ? "2.45" : "2.65") : (isLong ? "3.05" : "3.25"))
+            : (isMobile ? (isLong ? "2.85" : "3.0") : (isLong ? "3.6" : "3.8"));
 
-          const textWidth = isMobile
-            ? (isLong ? "2.85" : "3.0")
-            : (isLong ? "3.6" : "3.8");
-
-          const arrowScale = isMobile ? "0.40 0.40 0.40" : "0.50 0.50 0.50";
-          const arrowPosY = isMobile ? 0.09 : 0.12;
-          const arrowAnimToY = isMobile ? 0.18 : 0.22;
-          const btnPosY = isMobile ? -0.24 : -0.30;
-          const textPosY = isMobile ? -0.24 : -0.30;
+          const iconScale = isInfo
+            ? (isMobile ? "0.38 0.38 0.38" : "0.46 0.46 0.46")
+            : (isMobile ? "0.40 0.40 0.40" : "0.50 0.50 0.50");
+          const iconPosY = isInfo ? (isMobile ? 0.08 : 0.11) : (isMobile ? 0.09 : 0.12);
+          const iconAnimToY = isInfo ? (isMobile ? 0.15 : 0.19) : (isMobile ? 0.18 : 0.22);
+          const pillPosY = isInfo ? (isMobile ? -0.22 : -0.26) : (isMobile ? -0.24 : -0.30);
 
           return (
-            // @ts-ignore
-            <a-entity key={`${scene.id}-hotspot-${idx}`} rotation={`${hotspot.pitch} ${hotspot.yaw} 0`}>
-              {/* Ikon Panah Mengambang Proporsional */}
-              {/* @ts-ignore */}
-              <a-image 
-                src="#arrow-icon" 
-                position={`0 ${arrowPosY} -4.50`} 
-                scale={arrowScale} 
+            <a-entity key={item.key} rotation={`${item.pitch} ${item.yaw} 0`}>
+              <a-image
+                src={item.iconSrc}
+                position={`0 ${iconPosY} -4.50`}
+                scale={iconScale}
                 class="clickable"
                 cursor-listener
-                data-target={hotspot.targetScene}
-                animation={`property: position; to: 0 ${arrowAnimToY} -4.50; dir: alternate; dur: 1200; easing: easeInOutSine; loop: true`}
+                {...item.attrProps}
+                animation={`property: position; to: 0 ${iconAnimToY} -4.50; dir: alternate; dur: ${item.animDur}; easing: easeInOutSine; loop: true`}
               ></a-image>
 
-              {/* Background Tombol Bertekstur Lengkung */}
-              {/* @ts-ignore */}
               <a-image
-                src="#button-masuk-bg"
-                position={`0 ${btnPosY} -4.50`}
+                src={item.pillSrc}
+                position={`0 ${pillPosY} -4.50`}
                 width={btnWidth}
                 height={btnHeight}
                 transparent="true"
                 class="clickable"
                 cursor-listener
-                data-target={hotspot.targetScene}
+                {...item.attrProps}
               ></a-image>
 
-              {/* Teks Label Tombol Terbaca Jelas Tepat di Depan Background */}
-              {/* @ts-ignore */}
-              <a-text 
-                value={hotspot.text} 
-                position={`0 ${textPosY} -4.42`} 
-                align="center" 
-                color="#FFFFFF" 
+              <a-text
+                value={item.label}
+                position={`0 ${pillPosY} -4.42`}
+                align="center"
+                color={item.textColor}
                 width={textWidth}
                 class="clickable"
                 cursor-listener
-                data-target={hotspot.targetScene}
+                {...item.attrProps}
               ></a-text>
-            {/* @ts-ignore */}
             </a-entity>
           );
         })}

@@ -50,10 +50,10 @@ export function ShinyButton({
   label = "Get Started",
   onClick,
   className = "",
-  fillColor = "#000000",
-  labelColor = "#ffffff",
-  accentColor = "#ff5f00",
-  accentSoftColor = "#ff9253",
+  fillColor = "#140608",
+  labelColor = "#FAF3E3",
+  accentColor = "#FD6842",
+  accentSoftColor = "#7B1E26",
   sweepDuration = 3,
   easeDuration = 0.8,
   arcWidth = 5,
@@ -90,7 +90,7 @@ export function ShinyButton({
 
     .${scope} {
       --gleam-base: ${fillColor};
-      --gleam-inset: #1a1818;
+      --gleam-inset: #3A1016;
       --gleam-label: ${labelColor};
       --gleam-accent: ${accentColor};
       --gleam-accent-soft: ${accentSoftColor};

@@ -646,8 +646,8 @@ export default function MorphGallery({
                   "block cursor-pointer overflow-hidden rounded-md border-2 bg-transparent p-0 transition-all " +
                   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white " +
                   (i === active
-                    ? "border-[#FD6842] ring-2 ring-[#FD6842]/50 opacity-100 scale-105 shadow-md"
-                    : "border-white/20 opacity-60 hover:opacity-100")
+                    ? "border-[#9E2A35] ring-2 ring-[#F5EBD6]/60 opacity-100 scale-105 shadow-md"
+                    : "border-[#F5EBD6]/20 opacity-60 hover:opacity-100")
                 }
               >
                 <img

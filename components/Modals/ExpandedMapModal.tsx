@@ -1,28 +1,39 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
+import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  X, 
-  Compass, 
-  Video, 
-  Check, 
-  AlertCircle, 
-  ArrowRight, 
-  Layers, 
+import {
+  X,
+  Compass,
+  Video,
+  Check,
+  AlertCircle,
+  ArrowRight,
+  Layers,
   Image as ImageIcon,
-  MapPin,
-  Sparkles,
-  Info,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  Box,
 } from "lucide-react";
-import { 
-  fortLocations, 
-  FortLocation, 
-  tourCheckpoints, 
-  TourCheckpoint 
+import {
+  fortLocations,
+  FortLocation,
+  tourCheckpoints,
+  TourCheckpoint,
 } from "@/lib/tourData";
+
+const Fort3DMap = dynamic(() => import("@/components/Map3D/Fort3DMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-full flex items-center justify-center rounded-xl border-2 border-[#5E4E40] bg-[#F4ECD8] text-[#2C241E] font-serif text-sm">
+      Memuat Denah 3D Kartografi Benteng Fort Willem I...
+    </div>
+  ),
+});
 
 interface ExpandedMapModalProps {
   isOpen: boolean;
@@ -31,68 +42,108 @@ interface ExpandedMapModalProps {
   onSelectScene: (sceneId: string) => void;
 }
 
+interface RouteSegment {
+  steps: number[];
+  color: string;
+  dashed?: boolean;
+}
+
+// Palet Kartografi Heritage (Sandstone Brass untuk rute utama, Steel Slate untuk percabangan sekunder)
+const ROUTE_PATHS: RouteSegment[] = [
+  { steps: [1, 2, 3, 4, 5, 6, 7], color: "#C5A267", dashed: true },
+  { steps: [7, 8, 9], color: "#C5A267", dashed: true },
+  { steps: [8, 10], color: "#C5A267", dashed: true },
+  { steps: [7, 11, 12, 13, 14, 15, 16], color: "#C5A267", dashed: true },
+  { steps: [15, 17, 18, 19], color: "#C5A267", dashed: true },
+  {
+    steps: [18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38],
+    color: "#C5A267",
+    dashed: true,
+  },
+  { steps: [32, 39, 40, 41, 42], color: "#8BA3B2", dashed: true },
+  { steps: [36, 43, 44], color: "#8BA3B2", dashed: true },
+  { steps: [36, 45, 46], color: "#8BA3B2", dashed: true },
+  // Garis lurus dari Sayap Benteng (38) langsung ke Ruangan Kaponier (#16)
+  { steps: [38, 47, 48, 49], color: "#DEC08A", dashed: true },
+];
+
 export default function ExpandedMapModal({
   isOpen,
   onClose,
   currentSceneId,
   onSelectScene,
 }: ExpandedMapModalProps) {
-  // Mode tampilan: "vector" (Peta Vektor Bersih - Rekomendasi) atau "photo" (Foto Maket Fisik)
-  const [mapMode, setMapMode] = useState<"vector" | "photo">("vector");
+  const [mapMode, setMapMode] = useState<"3d" | "vector" | "photo">("3d");
   const [selectedRoom, setSelectedRoom] = useState<FortLocation | null>(null);
   const [hoveredCp, setHoveredCp] = useState<TourCheckpoint | null>(null);
+
+  // Zoom & pan state untuk Foto Maket
+  const [photoZoom, setPhotoZoom] = useState<number>(1);
+  const [photoPan, setPhotoPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState<boolean>(false);
+  const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null);
+
   const checkpointsScrollRef = useRef<HTMLDivElement>(null);
   const activeCpBtnRef = useRef<HTMLButtonElement>(null);
+  const photoViewportRef = useRef<HTMLDivElement>(null);
 
-  // Cari checkpoint aktif saat ini dari tourCheckpoints
   const currentCheckpoint = useMemo<TourCheckpoint>(() => {
     const found = tourCheckpoints.find(
-      cp => cp.id === currentSceneId || (currentSceneId === "lapangan-utama" && cp.id === "r01-gerbang")
+      (cp) => cp.id === currentSceneId || (currentSceneId === "lapangan-utama" && cp.id === "r01-gerbang")
     );
-    if (found) return found;
-    return tourCheckpoints[0];
+    return found || tourCheckpoints[0];
   }, [currentSceneId]);
 
-  // Auto-scroll bilah 13 titik ke posisi aktif saat modal dibuka atau scene berubah
+  const stepLookup = useMemo(() => {
+    const map = new Map<number, TourCheckpoint>();
+    tourCheckpoints.forEach((cp) => map.set(cp.step, cp));
+    return map;
+  }, []);
+
+  const buildSvgPath = (steps: number[], mode: "vx" | "photo") =>
+    steps
+      .map((s, idx) => {
+        const cp = stepLookup.get(s);
+        if (!cp) return "";
+        const x = mode === "vx" ? cp.vx : cp.photoX;
+        const y = mode === "vx" ? cp.vy : cp.photoY;
+        return `${idx === 0 ? "M" : "L"} ${x} ${y}`;
+      })
+      .filter(Boolean)
+      .join(" ");
+
   useEffect(() => {
     if (isOpen && activeCpBtnRef.current) {
       setTimeout(() => {
         activeCpBtnRef.current?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'nearest',
-          inline: 'center'
+          behavior: "smooth",
+          block: "nearest",
+          inline: "center",
         });
       }, 100);
     }
   }, [isOpen, currentSceneId]);
 
-  // Handler scroll mousewheel horizontal untuk laptop
   const handleCheckpointsWheel = (e: React.WheelEvent) => {
     if (checkpointsScrollRef.current) {
       checkpointsScrollRef.current.scrollLeft += e.deltaY;
     }
   };
 
-  const scrollCheckpoints = (direction: 'left' | 'right') => {
+  const scrollCheckpoints = (direction: "left" | "right") => {
     if (checkpointsScrollRef.current) {
       checkpointsScrollRef.current.scrollBy({
-        left: direction === 'left' ? -220 : 220,
-        behavior: 'smooth'
+        left: direction === "left" ? -240 : 240,
+        behavior: "smooth",
       });
     }
   };
 
-  // Sinkronkan selectedRoom saat scene berubah
   useEffect(() => {
-    const matchRoom = fortLocations.find(r => r.sceneId === currentSceneId);
-    if (matchRoom) {
-      setSelectedRoom(matchRoom);
-    } else {
-      setSelectedRoom(null);
-    }
+    const matchRoom = fortLocations.find((r) => r.sceneId === currentSceneId);
+    setSelectedRoom(matchRoom || null);
   }, [currentSceneId]);
 
-  // Tangani tombol ESC untuk menutup modal
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -101,7 +152,61 @@ export default function ExpandedMapModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Fungsi navigasi instan satu klik ke video tujuan
+  const applyZoom = (nextZoom: number) => {
+    const clamped = Math.min(4.5, Math.max(1, Number(nextZoom.toFixed(2))));
+    setPhotoZoom(clamped);
+    if (clamped === 1) {
+      setPhotoPan({ x: 0, y: 0 });
+    }
+  };
+
+  useEffect(() => {
+    const el = photoViewportRef.current;
+    if (!isOpen || mapMode !== "photo" || !el) return;
+    const onNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setPhotoZoom((prev) => {
+        const next = Math.min(4.5, Math.max(1, Number((prev + (e.deltaY < 0 ? 0.45 : -0.45)).toFixed(2))));
+        if (next === 1) setPhotoPan({ x: 0, y: 0 });
+        return next;
+      });
+    };
+    el.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onNativeWheel);
+  }, [isOpen, mapMode]);
+
+  const handlePhotoPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (photoZoom <= 1) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    setIsDraggingPhoto(true);
+    dragStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      panX: photoPan.x,
+      panY: photoPan.y,
+      moved: false,
+    };
+  };
+
+  const handlePhotoPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingPhoto || !dragStartRef.current) return;
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+      dragStartRef.current.moved = true;
+    }
+    const maxOffset = (photoZoom - 1) * 260;
+    setPhotoPan({
+      x: Math.max(-maxOffset, Math.min(maxOffset, dragStartRef.current.panX + dx)),
+      y: Math.max(-maxOffset * 1.4, Math.min(maxOffset * 1.4, dragStartRef.current.panY + dy)),
+    });
+  };
+
+  const handlePhotoPointerUp = () => {
+    setIsDraggingPhoto(false);
+    dragStartRef.current = null;
+  };
+
   const handleJumpToVideo = (sceneId: string) => {
     onSelectScene(sceneId);
     onClose();
@@ -109,104 +214,115 @@ export default function ExpandedMapModal({
 
   if (!isOpen) return null;
 
+  const photoPinScale = 1 / Math.pow(photoZoom, 0.85);
+
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[150] flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden">
-        {/* Backdrop Gelap Buram */}
+      <div className="fixed inset-0 z-[150] flex items-center justify-center p-2 sm:p-4 md:p-5 overflow-hidden">
+        {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 bg-black/95 backdrop-blur-xl"
+          className="fixed inset-0 bg-black/88 backdrop-blur-xl"
         />
 
-        {/* Modal Container Presisi, Modern & Elegan */}
+        {/* Modal Container (Viewport-Safe, Zero Clipping) */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 12 }}
+          initial={{ opacity: 0, scale: 0.96, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 12 }}
-          transition={{ duration: 0.25, ease: "easeOut" }}
-          className="relative w-full max-w-4xl max-h-[95vh] bg-[#080d08] border border-white/10 rounded-2xl sm:rounded-3xl shadow-[0_25px_70px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden z-10"
+          exit={{ opacity: 0, scale: 0.96, y: 10 }}
+          transition={{ duration: 0.22, ease: "easeOut" }}
+          className="relative w-full max-w-6xl h-[93vh] max-h-[840px] bg-[#061812] border border-[#F5EBD6]/20 rounded-2xl sm:rounded-3xl shadow-[0_25px_70px_rgba(0,0,0,0.92)] flex flex-col overflow-hidden z-10"
         >
           {/* Header Bar */}
-          <div className="flex items-center justify-between px-3 sm:px-6 py-2.5 sm:py-3 border-b border-[#1c241c] bg-[#080c08]/95 flex-shrink-0 gap-2">
-            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-[#FD6842]/15 border border-[#FD6842]/40 flex items-center justify-center text-[#FD6842] flex-shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between px-3 sm:px-5 py-2.5 border-b border-[#0D4735]/70 bg-[#05140F] flex-shrink-0 gap-2">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 order-1">
+              <div className="w-8 h-8 rounded-lg bg-[#7B1E26]/35 border border-[#9E2A35]/60 flex items-center justify-center text-[#FAF3E3] flex-shrink-0">
                 <Compass size={17} />
               </div>
               <div className="min-w-0">
-                <h3 className="font-serif text-xs sm:text-base font-semibold text-white truncate">
+                <h3 className="font-serif text-xs sm:text-base font-semibold text-[#FAF3E3] truncate">
                   Peta Denah Benteng Fort Willem I
                 </h3>
-                <div className="flex items-center gap-1.5 text-[9px] sm:text-[10px] text-[#FD6842] truncate">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#FD6842] animate-ping flex-shrink-0" />
+                <div className="flex items-center gap-1.5 text-[10px] text-[#EADBC0] truncate">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#9E2A35] flex-shrink-0" />
                   <span className="font-medium truncate">
-                    Posisi Anda: Titik {currentCheckpoint.step} dari 13 ({currentCheckpoint.name})
+                    Posisi Anda: Titik {currentCheckpoint.step} dari {tourCheckpoints.length} ({currentCheckpoint.name})
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Switcher Tipe Peta: Peta Vektor vs Foto Maket Fisik */}
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <div className="flex items-center bg-[#131b13] p-0.5 sm:p-1 rounded-xl border border-[#232f23]">
-                <button
-                  onClick={() => setMapMode("vector")}
-                  className={`px-2 sm:px-3 py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold flex items-center gap-1 sm:gap-1.5 transition-all ${
-                    mapMode === "vector"
-                      ? "bg-[#FD6842] text-white shadow-md font-bold"
-                      : "text-[#8e998e] hover:text-white"
-                  }`}
-                  title="Peta Vektor Bersih & Mudah Dipahami"
-                >
-                  <Layers size={12} />
-                  <span>Peta Vektor</span>
-                </button>
-                <button
-                  onClick={() => setMapMode("photo")}
-                  className={`px-2 sm:px-3 py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold flex items-center gap-1 sm:gap-1.5 transition-all ${
-                    mapMode === "photo"
-                      ? "bg-[#FD6842] text-white shadow-md font-bold"
-                      : "text-[#8e998e] hover:text-white"
-                  }`}
-                  title="Foto Papan Maket Asli Benteng"
-                >
-                  <ImageIcon size={12} />
-                  <span>Foto Maket</span>
-                </button>
-              </div>
-
+            <div className="w-full sm:w-auto order-3 sm:order-2 flex items-center justify-center bg-[#08221A] p-0.5 sm:p-1 rounded-xl border border-[#0D4735] flex-shrink-0">
               <button
-                onClick={onClose}
-                className="w-8 h-8 rounded-lg bg-[#141a14] border border-[#2a302a] text-[#8e998e] hover:text-white hover:border-[#FD6842] flex items-center justify-center transition-colors flex-shrink-0"
-                title="Tutup Peta (ESC)"
+                onClick={() => setMapMode("3d")}
+                className={`flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  mapMode === "3d"
+                    ? "bg-[#7B1E26] text-[#FAF3E3] shadow-sm"
+                    : "text-[#EADBC0]/75 hover:text-[#FAF3E3]"
+                }`}
+                title="Denah 3D Kartografi Dollhouse Interaktif"
               >
-                <X size={16} />
+                <Box size={12} />
+                <span>Peta 3D</span>
+              </button>
+              <button
+                onClick={() => setMapMode("vector")}
+                className={`flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  mapMode === "vector"
+                    ? "bg-[#7B1E26] text-[#FAF3E3] shadow-sm"
+                    : "text-[#EADBC0]/75 hover:text-[#FAF3E3]"
+                }`}
+                title="Peta Vektor Arsitektur Lengkap"
+              >
+                <Layers size={12} />
+                <span>Peta Vektor</span>
+              </button>
+              <button
+                onClick={() => setMapMode("photo")}
+                className={`flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  mapMode === "photo"
+                    ? "bg-[#7B1E26] text-[#FAF3E3] shadow-sm"
+                    : "text-[#EADBC0]/75 hover:text-[#FAF3E3]"
+                }`}
+                title="Foto Maket Asli Benteng (Dapat Di-Zoom)"
+              >
+                <ImageIcon size={12} />
+                <span>Foto Maket</span>
               </button>
             </div>
+
+            <button
+              onClick={onClose}
+              className="order-2 sm:order-3 w-8 h-8 rounded-lg bg-[#08221A] border border-[#0D4735] text-[#EADBC0] hover:text-[#FAF3E3] hover:bg-[#7B1E26] hover:border-[#F5EBD6]/40 flex items-center justify-center transition-colors flex-shrink-0 cursor-pointer"
+              title="Tutup Peta (ESC)"
+            >
+              <X size={16} />
+            </button>
           </div>
 
-          {/* Bilah 13 Titik Video Aktif (Bisa Scroll Mousewheel & Tombol Panah Navigasi untuk Laptop) */}
-          <div className="relative bg-[#0e140e] border-b border-[#1c241c] flex items-center px-2 sm:px-4 py-2 flex-shrink-0 group">
-            {/* Tombol Geser Kiri (Laptop) */}
+          {/* Bilah 49 Titik Jelajah (Khusus Mode 2D/Maket; di Mode 3D tersedia Panel Legenda Samping) */}
+          {mapMode !== "3d" && (
+          <div className="relative bg-[#151310] border-b border-[#27221C] flex items-center px-2 sm:px-4 py-1.5 flex-shrink-0">
             <button
               type="button"
-              onClick={() => scrollCheckpoints('left')}
-              className="hidden sm:flex w-7 h-7 rounded-lg bg-[#141b14] hover:bg-[#FD6842] hover:text-white border border-[#242f24] items-center justify-center text-[#8e998e] transition-colors flex-shrink-0 mr-1.5 shadow-md cursor-pointer"
+              onClick={() => scrollCheckpoints("left")}
+              className="hidden sm:flex w-7 h-7 rounded-lg bg-[#1E1A16] hover:bg-[#A93226] hover:text-white border border-[#322B24] items-center justify-center text-[#9E9487] transition-colors flex-shrink-0 mr-1.5 cursor-pointer"
               title="Geser titik jelajah ke kiri"
             >
               <ChevronLeft size={14} />
             </button>
 
-            <div 
+            <div
               ref={checkpointsScrollRef}
               onWheel={handleCheckpointsWheel}
-              className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto py-1 px-1 flex-1 cursor-grab select-none scrollbar-thin scrollbar-thumb-[#232f23] scrollbar-track-transparent hover:scrollbar-thumb-[#FD6842]/50"
+              className="flex items-center gap-1.5 overflow-x-auto py-1 px-1 flex-1 select-none scrollbar-thin scrollbar-thumb-[#322B24] scrollbar-track-transparent hover:scrollbar-thumb-[#C5A267]/50"
               style={{ scrollBehavior: "smooth" }}
             >
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#FD6842] whitespace-nowrap mr-1 flex items-center gap-1 flex-shrink-0">
-                <Sparkles size={11} /> 13 Titik Jelajah:
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#C5A267] whitespace-nowrap mr-1 flex items-center gap-1 flex-shrink-0">
+                {tourCheckpoints.length} Titik Jelajah:
               </span>
               {tourCheckpoints.map((cp) => {
                 const isCurrent = currentCheckpoint.id === cp.id;
@@ -217,10 +333,10 @@ export default function ExpandedMapModal({
                     onClick={() => handleJumpToVideo(cp.id)}
                     onMouseEnter={() => setHoveredCp(cp)}
                     onMouseLeave={() => setHoveredCp(null)}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 flex-shrink-0 cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 flex-shrink-0 cursor-pointer ${
                       isCurrent
-                        ? "bg-[#FD6842] text-white shadow-[0_0_15px_rgba(253,104,66,0.5)] ring-2 ring-white/70 font-bold scale-[1.02]"
-                        : "bg-[#141b14] border border-[#242f24] text-[#a0aca0] hover:text-white hover:border-[#FD6842] hover:bg-[#1f281f]"
+                        ? "bg-[#A93226] text-[#FAF6EE] ring-1 ring-[#F4EFE6]/60 font-bold"
+                        : "bg-[#1D1916] border border-[#2F2821] text-[#B7AEA2] hover:text-[#F4EFE6] hover:border-[#C5A267] hover:bg-[#25201B]"
                     }`}
                     title={`Klik untuk langsung pindah ke ${cp.fullTitle}`}
                   >
@@ -235,776 +351,610 @@ export default function ExpandedMapModal({
               })}
             </div>
 
-            {/* Tombol Geser Kanan (Laptop) */}
             <button
               type="button"
-              onClick={() => scrollCheckpoints('right')}
-              className="hidden sm:flex w-7 h-7 rounded-lg bg-[#141b14] hover:bg-[#FD6842] hover:text-white border border-[#242f24] items-center justify-center text-[#8e998e] transition-colors flex-shrink-0 ml-1.5 shadow-md cursor-pointer"
+              onClick={() => scrollCheckpoints("right")}
+              className="hidden sm:flex w-7 h-7 rounded-lg bg-[#1E1A16] hover:bg-[#A93226] hover:text-white border border-[#322B24] items-center justify-center text-[#9E9487] transition-colors flex-shrink-0 ml-1.5 cursor-pointer"
               title="Geser titik jelajah ke kanan"
             >
               <ChevronRight size={14} />
             </button>
           </div>
+          )}
 
-          {/* Area Konten Peta */}
-          <div className="flex-1 overflow-auto p-2 sm:p-4 flex items-center justify-center bg-[#070907] relative min-h-[320px]">
-            {mapMode === "vector" ? (
+          {/* Area Konten Peta (Proporsional Utuh — Tidak Pernah Terpotong) */}
+          <div className="flex-1 min-h-0 p-2 sm:p-3 flex items-center justify-center bg-[#0F0E0C] relative overflow-hidden">
+            {mapMode === "3d" ? (
+              <Fort3DMap
+                currentSceneId={currentSceneId}
+                onSelectScene={handleJumpToVideo}
+              />
+            ) : mapMode === "vector" ? (
               /* ============================================================== */
-              /* PETA VEKTOR ARSITEKTUR BENTENG FORT WILLEM I (VIEWBOX 1000x650) */
+              /* PETA VEKTOR HERITAGE BENTENG FORT WILLEM I (VIEWBOX 1100x720)   */
               /* ============================================================== */
-              <div 
-                className="relative w-full max-w-[850px] mx-auto rounded-2xl overflow-hidden border border-[#232f23] shadow-2xl bg-[#080d08] select-none"
-                style={{ aspectRatio: "1000 / 650" }}
+              <svg
+                className="max-w-full max-h-full w-auto h-auto block rounded-xl border border-[#2F2821] shadow-2xl bg-[#161412] select-none"
+                viewBox="0 0 1100 720"
+                preserveAspectRatio="xMidYMid meet"
+                style={{ aspectRatio: "1100 / 720" }}
               >
-                <svg
-                  className="w-full h-full block"
-                  viewBox="0 0 1000 650"
-                  preserveAspectRatio="xMidYMid meet"
-                >
-                  <defs>
-                    {/* Pola Garis Grid Arsitektur */}
-                    <pattern id="archGrid" width="40" height="40" patternUnits="userSpaceOnUse">
-                      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth="1" />
-                    </pattern>
+                <defs>
+                  <pattern id="archGridWarm" width="44" height="44" patternUnits="userSpaceOnUse">
+                    <path d="M 44 0 L 0 0 0 44" fill="none" stroke="rgba(229,215,192,0.035)" strokeWidth="1" />
+                  </pattern>
+                </defs>
 
-                    {/* Gradient Jalur Masuk */}
-                    <linearGradient id="routeGradient" x1="0%" y1="100%" x2="100%" y2="0%">
-                      <stop offset="0%" stopColor="#10b981" stopOpacity="0.9" />
-                      <stop offset="50%" stopColor="#34d399" stopOpacity="1" />
-                      <stop offset="100%" stopColor="#FD6842" stopOpacity="1" />
-                    </linearGradient>
+                {/* Latar Belakang Arsitektur Slate Hangat */}
+                <rect width="1100" height="720" fill="#161412" />
+                <rect width="1100" height="720" fill="url(#archGridWarm)" />
 
-                    {/* Filter Glow Efek Cahaya */}
-                    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-                      <feGaussianBlur stdDeviation="3" result="blur" />
-                      <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                    </filter>
-                  </defs>
+                {/* ========================================================== */}
+                {/* ZONA LANSEKAP & TAMAN                                      */}
+                {/* ========================================================== */}
+                <polygon
+                  points="26,690 26,410 300,375 270,690"
+                  fill="#1A1815"
+                  stroke="#2B2620"
+                  strokeWidth="1.5"
+                />
+                <polygon
+                  points="335,175 495,175 495,38 335,38"
+                  fill="#1A1815"
+                  stroke="#2C2721"
+                  strokeWidth="1.5"
+                />
+                <text x="415" y="28" fill="#8C8173" fontSize="9.5" fontWeight="bold" textAnchor="middle" letterSpacing="1.2">
+                  TAMAN MEMORIAL &amp; PEMAKAMAN
+                </text>
+                <circle cx="352" cy="88" r="10" fill="#211D18" stroke="#363028" strokeWidth="1" />
+                <circle cx="478" cy="88" r="10" fill="#211D18" stroke="#363028" strokeWidth="1" />
 
-                  {/* Latar Belakang Kotak Grid Arsitektur */}
-                  <rect width="1000" height="650" fill="#080c08" />
-                  <rect width="1000" height="650" fill="url(#archGrid)" />
+                {/* ========================================================== */}
+                {/* KORIDOR JALAN & JALUR PEDESTRIAN                          */}
+                {/* ========================================================== */}
+                <g fill="none" stroke="#221E1A" strokeWidth="18" strokeLinecap="round" strokeLinejoin="round">
+                  {ROUTE_PATHS.map((seg, i) => (
+                    <path key={`bg-${i}`} d={buildSvgPath(seg.steps, "vx")} />
+                  ))}
+                </g>
+                <g fill="none" stroke="#2C2722" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round">
+                  {ROUTE_PATHS.map((seg, i) => (
+                    <path key={`road-${i}`} d={buildSvgPath(seg.steps, "vx")} />
+                  ))}
+                </g>
 
-                  {/* ========================================================== */}
-                  {/* ZONA AREA LANSEKAP & TAMAN                                 */}
-                  {/* ========================================================== */}
-                  {/* Area Rumput / Taman Luar Sisi Barat */}
-                  <polygon
-                    points="30,620 40,360 300,320 280,620"
-                    fill="#0e170e"
-                    stroke="#1a271a"
-                    strokeWidth="1.5"
-                  />
-                  {/* Area Taman Makam & Monumen Jogonianfu */}
-                  <polygon
-                    points="270,180 430,180 440,40 270,40"
-                    fill="#111c11"
-                    stroke="#233523"
-                    strokeWidth="1.5"
-                  />
-                  <text x="355" y="32" fill="#5a7a5a" fontSize="11" fontWeight="bold" textAnchor="middle" letterSpacing="1">
-                    TAMAN MEMORIAL & PEMAKAMAN
-                  </text>
+                {/* ========================================================== */}
+                {/* STRUKTUR DINDING BENTENG FORT WILLEM I                     */}
+                {/* ========================================================== */}
+                <polygon
+                  points="565,535 568,162 648,134 980,134 1030,370 1012,658 622,658"
+                  fill="#1C1815"
+                  stroke="#42362C"
+                  strokeWidth="5.5"
+                />
+                <polygon
+                  points="572,530 575,168 650,140 974,140 1022,370 1005,651 628,651"
+                  fill="#141210"
+                  stroke="#5A4A3C"
+                  strokeWidth="1.5"
+                  strokeDasharray="4 3"
+                />
 
-                  {/* Pohon & Rindang Dekoratif di Sekitar Makam */}
-                  <circle cx="300" cy="80" r="14" fill="#152615" stroke="#253a25" strokeWidth="1" />
-                  <circle cx="410" cy="80" r="14" fill="#152615" stroke="#253a25" strokeWidth="1" />
-                  <circle cx="310" cy="140" r="12" fill="#152615" stroke="#253a25" strokeWidth="1" />
-                  <circle cx="420" cy="140" r="12" fill="#152615" stroke="#253a25" strokeWidth="1" />
+                {/* Lapangan Kompleks Inti */}
+                <rect
+                  x="650"
+                  y="228"
+                  width="258"
+                  height="290"
+                  rx="8"
+                  fill="#191613"
+                  stroke="#322B24"
+                  strokeWidth="1.5"
+                />
+                <text x="775" y="212" fill="#766B5D" fontSize="9.5" fontWeight="bold" textAnchor="middle" letterSpacing="2">
+                  KOMPLEKS INTI BENTENG
+                </text>
 
-                  {/* Area Parkir & Plaza Terbuka Depan Benteng */}
-                  <polygon
-                    points="440,460 520,320 540,550 440,550"
-                    fill="#0d140d"
-                    stroke="#192419"
-                    strokeWidth="1"
-                  />
+                {/* ========================================================== */}
+                {/* ZONA BANGUNAN INTERAKTIF (RAPI, TANPA TEKS TUMPAH)         */}
+                {/* ========================================================== */}
 
-                  {/* ========================================================== */}
-                  {/* JALAN DAN JALUR PEDESTRIAN (CORRIDORS)                     */}
-                  {/* ========================================================== */}
-                  {/* Jalan Utama Masuk (Gerbang Luar -> Pos Tiket) */}
-                  <path
-                    d="M 40 595 L 120 525 L 180 470 L 240 415 L 300 360 L 360 340 L 440 340"
-                    fill="none"
-                    stroke="#182318"
-                    strokeWidth="32"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M 40 595 L 120 525 L 180 470 L 240 415 L 300 360 L 360 340 L 440 340"
-                    fill="none"
-                    stroke="#263626"
-                    strokeWidth="24"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-
-                  {/* Jalan Akses Belok Kiri ke Makam Jogonianfu */}
-                  <path
-                    d="M 440 340 L 410 240 L 380 160 L 360 80"
-                    fill="none"
-                    stroke="#182318"
-                    strokeWidth="24"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M 440 340 L 410 240 L 380 160 L 360 80"
-                    fill="none"
-                    stroke="#223022"
-                    strokeWidth="18"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-
-                  {/* Jalan Akses Lurus ke Ruang Maket & Kaponieri */}
-                  <path
-                    d="M 440 340 L 510 320 L 550 250 M 510 320 L 580 400"
-                    fill="none"
-                    stroke="#182318"
-                    strokeWidth="24"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M 440 340 L 510 320 L 550 250 M 510 320 L 580 400"
-                    fill="none"
-                    stroke="#223022"
-                    strokeWidth="18"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-
-                  {/* ========================================================== */}
-                  {/* STRUKTUR ARSITEKTUR KOMPLEKS BENTENG FORT WILLEM I         */}
-                  {/* ========================================================== */}
-                  
-                  {/* Tembok Pertahanan Luar (Outer Moat & Ramparts Pentagonal) */}
-                  <polygon
-                    points="520,490 530,160 640,130 920,130 960,330 950,530 640,530"
-                    fill="#101810"
-                    stroke="#2d3d2d"
-                    strokeWidth="6"
-                  />
-                  <polygon
-                    points="526,484 535,166 640,136 914,136 954,330 944,524 640,524"
-                    fill="#0a0f0a"
-                    stroke="#3f543f"
-                    strokeWidth="2"
-                    strokeDasharray="4 3"
-                  />
-
-                  {/* Bastion Timur Laut (Sudut Meriam Kanan Atas - Ruang #6) */}
-                  <polygon
-                    points="910,140 950,110 970,160 930,180"
-                    fill="#182518"
-                    stroke="#486148"
-                    strokeWidth="2.5"
-                  />
-                  <text x="945" y="145" fill="#8e998e" fontSize="9" fontWeight="bold" textAnchor="middle">
-                    BASTION TL
-                  </text>
-
-                  {/* Bastion Barat Laut (Sudut Meriam Kiri Bawah - Ruang #14) */}
-                  <polygon
-                    points="525,480 495,510 520,535 550,510"
-                    fill="#182518"
-                    stroke="#486148"
-                    strokeWidth="2.5"
-                  />
-                  <text x="522" y="515" fill="#8e998e" fontSize="9" fontWeight="bold" textAnchor="middle">
-                    BASTION BL
-                  </text>
-
-                  {/* Lapangan Utama / Courtyard Terbuka di Dalam Benteng */}
-                  <rect
-                    x="640"
-                    y="220"
-                    width="235"
-                    height="205"
-                    rx="8"
-                    fill="#0e160e"
-                    stroke="#263826"
-                    strokeWidth="2"
-                  />
-                  {/* Grid Paving Lapangan Tengah */}
-                  <rect
-                    x="655"
-                    y="235"
-                    width="205"
-                    height="175"
-                    rx="6"
-                    fill="#090f09"
-                    stroke="#1c2b1c"
-                    strokeWidth="1"
-                    strokeDasharray="3 3"
-                  />
-                  <text x="757" y="325" fill="#3d523d" fontSize="13" fontWeight="bold" textAnchor="middle" letterSpacing="2">
-                    LAPANGAN UTAMA
-                  </text>
-                  <text x="757" y="342" fill="#2d3d2d" fontSize="9" textAnchor="middle">
-                    PARADE GROUND BENTENG
-                  </text>
-
-                  {/* Sayap Utara: Lorong Barak Tamtama (Ruang #11) */}
-                  <rect
-                    x="640"
-                    y="165"
-                    width="235"
-                    height="45"
-                    rx="4"
-                    fill="#162216"
-                    stroke="#3b503b"
-                    strokeWidth="2"
-                  />
-                  <text x="757" y="192" fill="#b8c5b8" fontSize="11" fontWeight="bold" textAnchor="middle">
-                    LORONG BARAK TAMTAMA (RUANG #11)
-                  </text>
-
-                  {/* Hall Penghubung dengan Jembatan Layang (Ruang #12) */}
-                  <rect
-                    x="715"
-                    y="285"
-                    width="85"
-                    height="50"
-                    rx="4"
-                    fill="#1c2b1c"
-                    stroke="#4e684e"
-                    strokeWidth="1.5"
-                  />
-                  <line x1="715" y1="310" x2="800" y2="310" stroke="#FD6842" strokeWidth="2" strokeDasharray="3 2" />
-                  <text x="757" y="304" fill="#e2ede2" fontSize="9" fontWeight="bold" textAnchor="middle">
-                    HALL JEMBATAN
-                  </text>
-                  <text x="757" y="326" fill="#8e998e" fontSize="8" textAnchor="middle">
-                    (RUANG #12)
-                  </text>
-
-                  {/* Sayap Selatan: Rumah Perwira / Archaeological Park (Ruang #10) */}
-                  <rect
-                    x="780"
-                    y="360"
-                    width="95"
-                    height="50"
-                    rx="4"
-                    fill="#152115"
-                    stroke="#344834"
-                    strokeWidth="1.5"
-                  />
-                  <text x="827" y="385" fill="#a4b5a4" fontSize="9" fontWeight="bold" textAnchor="middle">
-                    RUMAH PERWIRA
-                  </text>
-                  <text x="827" y="399" fill="#718571" fontSize="8" textAnchor="middle">
-                    PARK (RUANG #10)
-                  </text>
-
-                  {/* Dapur Garnisun / Mushola (Ruang #13) */}
-                  <rect
-                    x="615"
-                    y="435"
-                    width="65"
-                    height="45"
-                    rx="4"
-                    fill="#141f14"
-                    stroke="#314331"
-                    strokeWidth="1.5"
-                  />
-                  <text x="647" y="457" fill="#9db09d" fontSize="9" fontWeight="bold" textAnchor="middle">
-                    MUSHOLA
-                  </text>
-                  <text x="647" y="470" fill="#657765" fontSize="8" textAnchor="middle">
-                    (RUANG #13)
-                  </text>
-
-                  {/* Sisi Timur: Main Gate & Sinema (Ruang #8) */}
-                  <rect
-                    x="925"
-                    y="305"
-                    width="32"
-                    height="55"
-                    rx="4"
-                    fill="#192719"
-                    stroke="#4c654c"
-                    strokeWidth="2"
-                  />
-                  <text x="941" y="337" fill="#cad7ca" fontSize="8" fontWeight="bold" textAnchor="middle">
-                    MAIN GATE
-                  </text>
-
-                  {/* Blok Timur Penjara (Ruang #7) */}
-                  <rect
-                    x="880"
-                    y="215"
-                    width="42"
-                    height="55"
-                    rx="3"
-                    fill="#131e13"
-                    stroke="#2e402e"
-                    strokeWidth="1.5"
-                  />
-                  <text x="901" y="247" fill="#8e998e" fontSize="8" fontWeight="bold" textAnchor="middle">
-                    BLOK R-7
-                  </text>
-
-                  {/* Penjara / Aviary (Ruang #9) */}
-                  <rect
-                    x="895"
-                    y="465"
-                    width="50"
-                    height="55"
-                    rx="4"
-                    fill="#152115"
-                    stroke="#3b4f3b"
-                    strokeWidth="1.5"
-                  />
-                  <text x="920" y="492" fill="#a4b5a4" fontSize="8" fontWeight="bold" textAnchor="middle">
-                    AVIARY
-                  </text>
-                  <text x="920" y="505" fill="#728472" fontSize="7" textAnchor="middle">
-                    (RUANG #9)
-                  </text>
-
-                  {/* Paardenstal / Kandang Kuda (Ruang #5 - Luar Sisi Utara) */}
-                  <rect
-                    x="640"
-                    y="70"
-                    width="110"
-                    height="38"
-                    rx="4"
-                    fill="#141f14"
-                    stroke="#324532"
-                    strokeWidth="1.5"
-                  />
-                  <text x="695" y="93" fill="#9db09d" fontSize="9" fontWeight="bold" textAnchor="middle">
-                    PAARDENSTAL (RUANG #5)
-                  </text>
-
-                  {/* ========================================================== */}
-                  {/* BANGUNAN INTINYA RUTE TOUR AKTIF                           */}
-                  {/* ========================================================== */}
-
-                  {/* Paviliun Ruang Literasi & Maket 3D (Ruang #15 - AKTIF) */}
-                  <rect
-                    x="510"
-                    y="215"
-                    width="85"
-                    height="65"
-                    rx="6"
-                    fill="#182c1b"
-                    stroke="#10b981"
-                    strokeWidth="2"
-                    className="cursor-pointer hover:fill-[#1f3823] transition-colors"
-                    onClick={() => handleJumpToVideo("r04-miniatur-denah")}
-                  />
-                  <rect x="520" y="225" width="65" height="45" rx="3" fill="#0f1f13" stroke="#10b981" strokeWidth="1" strokeDasharray="2 2" />
-                  <text x="552" y="243" fill="#34d399" fontSize="10" fontWeight="bold" textAnchor="middle">
-                    RUANG MAKET
-                  </text>
-                  <text x="552" y="258" fill="#10b981" fontSize="8" textAnchor="middle">
-                    LITERASI (#15)
-                  </text>
-
-                  {/* Bangunan Sayap Kaponieri — Makutoromo (Ruang #16 - AKTIF) */}
-                  <rect
-                    x="545"
-                    y="365"
-                    width="80"
-                    height="70"
-                    rx="6"
-                    fill="#182c1b"
-                    stroke="#10b981"
-                    strokeWidth="2"
-                    className="cursor-pointer hover:fill-[#1f3823] transition-colors"
-                    onClick={() => handleJumpToVideo("r05-lanjut-dari-miniatur")}
-                  />
-                  <text x="585" y="397" fill="#34d399" fontSize="10" fontWeight="bold" textAnchor="middle">
-                    KAPONIERI
-                  </text>
-                  <text x="585" y="412" fill="#10b981" fontSize="8" textAnchor="middle">
-                    SUVスNIR (#16)
-                  </text>
-
-                  {/* Pendopo Makam & Monumen Jogonianfu (Ruang #4 - AKTIF) */}
-                  <rect
-                    x="320"
-                    y="50"
-                    width="85"
-                    height="60"
-                    rx="6"
-                    fill="#182c1b"
-                    stroke="#10b981"
-                    strokeWidth="2"
-                    className="cursor-pointer hover:fill-[#1f3823] transition-colors"
-                    onClick={() => handleJumpToVideo("r08-pemakaman")}
-                  />
-                  {/* Simbol Atap Joglo Tumpuk Tradisional */}
-                  <polygon points="362,55 330,75 395,75" fill="#243d28" />
-                  <polygon points="362,72 325,102 400,102" fill="#1b2f1f" />
-                  <text x="362" y="92" fill="#34d399" fontSize="9" fontWeight="bold" textAnchor="middle">
-                    MONUMEN & MAKAM
-                  </text>
-                  <text x="362" y="104" fill="#10b981" fontSize="8" textAnchor="middle">
-                    JOGONIANFU (#4)
-                  </text>
-
-                  {/* Pos Tiket / Checker Gate (Ruang #2 - AKTIF) */}
-                  <rect
-                    x="290"
-                    y="325"
-                    width="48"
-                    height="45"
-                    rx="5"
-                    fill="#182c1b"
-                    stroke="#10b981"
-                    strokeWidth="2"
-                    className="cursor-pointer hover:fill-[#1f3823] transition-colors"
-                    onClick={() => handleJumpToVideo("r02-checker-gate")}
-                  />
-                  <text x="314" y="348" fill="#34d399" fontSize="8" fontWeight="bold" textAnchor="middle">
-                    CHECKER
-                  </text>
-                  <text x="314" y="360" fill="#10b981" fontSize="8" textAnchor="middle">
-                    GATE (#2)
-                  </text>
-
-                  {/* Perempatan Pertama (Ruang #3 - AKTIF) */}
-                  <circle
-                    cx="440"
-                    cy="330"
-                    r="24"
-                    fill="#182c1b"
-                    stroke="#10b981"
-                    strokeWidth="2"
-                    className="cursor-pointer hover:fill-[#1f3823] transition-colors"
-                    onClick={() => handleJumpToVideo("r03-perempatan-pertama")}
-                  />
-                  <text x="440" y="328" fill="#34d399" fontSize="8" fontWeight="bold" textAnchor="middle">
-                    PEREMPATAN
-                  </text>
-                  <text x="440" y="340" fill="#10b981" fontSize="8" textAnchor="middle">
-                    UTAMA (#3)
-                  </text>
-
-                  {/* Gerbang Luar Utama (Ruang #1 - AKTIF) */}
+                {/* #16: RUANGAN KAPONIER — MAKUTOROMO (DIBAWAH LEGENDA KIRI ATAS) */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r43-isi-kaponier")}>
                   <rect
                     x="50"
-                    y="550"
-                    width="44"
-                    height="40"
+                    y="114"
+                    width="178"
+                    height="70"
+                    rx="7"
+                    fill="#231E19"
+                    stroke="#C5A267"
+                    strokeWidth="1.8"
+                  />
+                  <rect
+                    x="57"
+                    y="121"
+                    width="164"
+                    height="56"
                     rx="4"
-                    fill="#182c1b"
-                    stroke="#10b981"
-                    strokeWidth="2"
-                    className="cursor-pointer hover:fill-[#1f3823] transition-colors"
-                    onClick={() => handleJumpToVideo("r01-gerbang")}
+                    fill="#191612"
+                    stroke="#8E7247"
+                    strokeWidth="0.9"
+                    strokeDasharray="3 2"
                   />
-                  <text x="72" y="572" fill="#34d399" fontSize="8" fontWeight="bold" textAnchor="middle">
-                    GERBANG
+                  <text x="139" y="134" fill="#E6CFA3" fontSize="9" fontWeight="bold" textAnchor="middle">
+                    RUANGAN KAPONIER (#16)
                   </text>
-                  <text x="72" y="583" fill="#10b981" fontSize="7" textAnchor="middle">
-                    LUAR (#1)
+                  <text x="139" y="172" fill="#B59B70" fontSize="7.2" textAnchor="middle">
+                    MAKUTOROMO • PENJURU UTARA
+                  </text>
+                </g>
+
+                {/* #1: GERBANG LUAR */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r01-gerbang")}>
+                  <rect x="42" y="614" width="52" height="44" rx="5" fill="#231E19" stroke="#9B7E52" strokeWidth="1.8" />
+                  <text x="68" y="672" fill="#DFC79C" fontSize="8" fontWeight="bold" textAnchor="middle">
+                    GERBANG (#1)
+                  </text>
+                </g>
+
+                {/* #2: CHECKER GATE */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r02-checker-gate")}>
+                  <rect x="256" y="412" width="58" height="48" rx="5" fill="#231E19" stroke="#9B7E52" strokeWidth="1.8" />
+                  <text x="285" y="403" fill="#DFC79C" fontSize="7.8" fontWeight="bold" textAnchor="middle">
+                    CHECKER GATE (#2)
+                  </text>
+                </g>
+
+                {/* #3: PEREMPATAN PERTAMA */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r03-perempatan-pertama")}>
+                  <circle cx="430" cy="415" r="22" fill="#231E19" stroke="#9B7E52" strokeWidth="1.8" />
+                  <text x="430" y="449" fill="#DFC79C" fontSize="7.8" fontWeight="bold" textAnchor="middle">
+                    PEREMPATAN (#3)
+                  </text>
+                </g>
+
+                {/* #4: MAKAM & MONUMEN JOGONIANFU */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r08-pemakaman")}>
+                  <rect x="368" y="42" width="94" height="68" rx="6" fill="#231E19" stroke="#9B7E52" strokeWidth="1.8" />
+                  <polygon points="415,47 386,61 444,61" fill="#322A22" />
+                  <text x="415" y="74" fill="#E6CFA3" fontSize="7.8" fontWeight="bold" textAnchor="middle">
+                    MAKAM ULAMA (#4)
+                  </text>
+                </g>
+
+                {/* #5: PAARDENSTAL / PLATTER CAFE */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r10-platter-cafe")}>
+                  <rect x="632" y="54" width="160" height="56" rx="5" fill="#231E19" stroke="#9B7E52" strokeWidth="1.8" />
+                  <text x="712" y="70" fill="#E6CFA3" fontSize="8" fontWeight="bold" textAnchor="middle">
+                    PAARDENSTAL — PLATTER CAFE (#5)
+                  </text>
+                </g>
+
+                {/* #6: BASTION TIMUR LAUT */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r13-bastion-timur-laut")}>
+                  <polygon points="955,134 1002,100 1038,154 985,180" fill="#231E19" stroke="#C5A267" strokeWidth="2" />
+                  <text x="965" y="96" fill="#E6CFA3" fontSize="8" fontWeight="bold" textAnchor="middle">
+                    BASTION TL (#6)
+                  </text>
+                </g>
+
+                {/* #7: BLOK TIMUR PENJARA (UPCOMING) */}
+                <g
+                  className="cursor-pointer"
+                  onClick={() => setSelectedRoom(fortLocations.find((l) => l.number === 7) || null)}
+                >
+                  <rect x="932" y="218" width="48" height="56" rx="4" fill="#1C1916" stroke="#574E44" strokeWidth="1.3" strokeDasharray="3 2" />
+                  <text x="956" y="244" fill="#9E9385" fontSize="7.5" fontWeight="bold" textAnchor="middle">
+                    BLOK #7
+                  </text>
+                  <text x="956" y="256" fill="#776E62" fontSize="6.5" textAnchor="middle">
+                    (Upcoming)
+                  </text>
+                </g>
+
+                {/* #8: MAIN GATE & SINEMA */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r18-main-gate-sinema")}>
+                  <rect x="998" y="340" width="42" height="58" rx="5" fill="#231E19" stroke="#C5A267" strokeWidth="1.8" />
+                  <text x="1046" y="366" fill="#E6CFA3" fontSize="7.8" fontWeight="bold" textAnchor="start">
+                    MAIN GATE
+                  </text>
+                  <text x="1046" y="378" fill="#B59B70" fontSize="7.5" fontWeight="bold" textAnchor="start">
+                    (#8)
+                  </text>
+                </g>
+
+                {/* #9: AVIARY (BEKAS PENJARA) */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r21-isi-aviary")}>
+                  <polygon
+                    points="962,480 1026,480 1026,662 808,662 808,582 962,582"
+                    fill="#231E19"
+                    stroke="#9B7E52"
+                    strokeWidth="1.8"
+                  />
+                  <text x="892" y="601" fill="#E6CFA3" fontSize="8" fontWeight="bold" textAnchor="middle">
+                    AVIARY — BEKAS PENJARA (#9)
+                  </text>
+                </g>
+
+                {/* #10: RUMAH PERWIRA / ARCHAEOLOGICAL PARK */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r35-isi-rumah-perwira")}>
+                  <rect x="762" y="398" width="136" height="106" rx="6" fill="#231E19" stroke="#9B7E52" strokeWidth="1.8" />
+                  <text x="830" y="414" fill="#E6CFA3" fontSize="8" fontWeight="bold" textAnchor="middle">
+                    RUMAH PERWIRA (#10)
+                  </text>
+                  <text x="830" y="426" fill="#B59B70" fontSize="6.8" textAnchor="middle">
+                    ARCHAEOLOGICAL PARK
+                  </text>
+                  <line x1="774" y1="432" x2="886" y2="432" stroke="#3B3228" strokeWidth="1" />
+                </g>
+
+                {/* #11: LORONG BARAK TAMTAMA */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r27-isi-barak")}>
+                  <rect x="646" y="260" width="218" height="56" rx="5" fill="#231E19" stroke="#9B7E52" strokeWidth="1.8" />
+                  <text x="802" y="249" fill="#E6CFA3" fontSize="8" fontWeight="bold" textAnchor="middle">
+                    LORONG BARAK TAMTAMA (#11)
+                  </text>
+                </g>
+
+                {/* #12: HALL DEKAT JEMBATAN PENGHUBUNG */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r29-isi-barak-hall-jembatan")}>
+                  <rect x="702" y="265" width="46" height="48" rx="4" fill="#2B221A" stroke="#C5A267" strokeWidth="1.8" />
+                  <line x1="725" y1="265" x2="725" y2="313" stroke="#B8392B" strokeWidth="2" strokeDasharray="3 2" />
+                  <text x="698" y="249" fill="#DFC79C" fontSize="7.5" fontWeight="bold" textAnchor="end">
+                    HALL JEMBATAN (#12)
+                  </text>
+                </g>
+
+                {/* LANTAI 2 BARAK */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r41-isi-lantai2-barak")}>
+                  <rect x="658" y="384" width="92" height="78" rx="5" fill="#1E1C1A" stroke="#8BA3B2" strokeWidth="1.6" strokeDasharray="3 2" />
+                  <text x="742" y="452" fill="#AEC1CE" fontSize="7.4" fontWeight="bold" textAnchor="end">
+                    LT. 2 BARAK
+                  </text>
+                </g>
+
+                {/* #13: MUSHOLA (BEKAS DAPUR) */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r31-mushola-bekas-dapur")}>
+                  <rect x="600" y="460" width="72" height="50" rx="5" fill="#231E19" stroke="#9B7E52" strokeWidth="1.8" />
+                  <text x="678" y="505" fill="#E6CFA3" fontSize="7.5" fontWeight="bold" textAnchor="start">
+                    MUSHOLA / DAPUR (#13)
+                  </text>
+                </g>
+
+                {/* #14: BASTION BARAT LAUT */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r39-bastion-barat-laut")}>
+                  <polygon points="540,528 500,565 540,602 578,565" fill="#231E19" stroke="#C5A267" strokeWidth="2" />
+                  <text x="540" y="618" fill="#E6CFA3" fontSize="8" fontWeight="bold" textAnchor="middle">
+                    BASTION BARAT LAUT (#14)
+                  </text>
+                </g>
+
+                {/* #15: RUANG LITERASI & MAKET 3D */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r04-miniatur-denah")}>
+                  <rect x="496" y="220" width="88" height="66" rx="6" fill="#231E19" stroke="#9B7E52" strokeWidth="1.8" />
+                  <text x="540" y="210" fill="#E6CFA3" fontSize="8" fontWeight="bold" textAnchor="middle">
+                    RUANG MAKET (#15)
+                  </text>
+                </g>
+
+                {/* SAYAP BENTENG (PANGKAL GARIS LURUS KE KAPONIER) */}
+                <g className="cursor-pointer" onClick={() => handleJumpToVideo("r33-sayap-benteng")}>
+                  <rect x="548" y="336" width="62" height="78" rx="5" fill="#231E19" stroke="#C5A267" strokeWidth="1.8" />
+                  <text x="544" y="428" fill="#E6CFA3" fontSize="8" fontWeight="bold" textAnchor="end">
+                    SAYAP BENTENG
+                  </text>
+                </g>
+
+                {/* ========================================================== */}
+                {/* GARIS RUTE PERJALANAN 1 S.D. 49                            */}
+                {/* ========================================================== */}
+                {ROUTE_PATHS.map((seg, i) => (
+                  <path
+                    key={`line-${i}`}
+                    d={buildSvgPath(seg.steps, "vx")}
+                    fill="none"
+                    stroke={seg.color}
+                    strokeWidth="2.4"
+                    strokeDasharray={seg.dashed ? "5 4" : undefined}
+                    opacity="0.92"
+                  />
+                ))}
+
+                {/* Penanda Arah Rute Bersih */}
+                <g pointerEvents="none">
+                  <rect x="200" y="198" width="130" height="16" rx="3" fill="#1D1915" stroke="#8E7247" strokeWidth="1" />
+                  <text x="265" y="209" fill="#E6CFA3" fontSize="7.2" fontWeight="bold" textAnchor="middle">
+                    ← LURUS KE KAPONIER
                   </text>
 
-                  {/* ========================================================== */}
-                  {/* GARIS RUTE PERJALANAN 13 CHECKPOINT                        */}
-                  {/* ========================================================== */}
+                  <rect x="320" y="318" width="76" height="15" rx="3" fill="#1D1915" stroke="#8E7247" strokeWidth="1" />
+                  <text x="358" y="328.5" fill="#E6CFA3" fontSize="7.2" fontWeight="bold" textAnchor="middle">
+                    ← KE MAKAM
+                  </text>
+                </g>
 
-                  {/* Jalur Masuk: Titik 1 -> 6 -> 7 */}
-                  <path
-                    d="M 70 570 L 130 515 L 190 460 L 250 405 L 310 350 L 370 330 L 440 330"
-                    fill="none"
-                    stroke="#10b981"
-                    strokeWidth="3.5"
-                    strokeDasharray="6 4"
-                    filter="url(#glow)"
-                  />
-                  {/* Cabang Lurus: Titik 7 -> 8 -> 9 & 8 -> 10 */}
-                  <path
-                    d="M 440 330 L 510 310 L 550 250"
-                    fill="none"
-                    stroke="#10b981"
-                    strokeWidth="3.5"
-                    strokeDasharray="6 4"
-                    filter="url(#glow)"
-                  />
-                  <path
-                    d="M 510 310 L 580 400"
-                    fill="none"
-                    stroke="#10b981"
-                    strokeWidth="3.5"
-                    strokeDasharray="6 4"
-                    filter="url(#glow)"
-                  />
-                  {/* Cabang Belok Kiri: Titik 7 -> 11 -> 12 -> 13 */}
-                  <path
-                    d="M 440 330 L 410 240 L 380 160 L 360 80"
-                    fill="none"
-                    stroke="#10b981"
-                    strokeWidth="3.5"
-                    strokeDasharray="6 4"
-                    filter="url(#glow)"
-                  />
+                {/* ========================================================== */}
+                {/* PIN CHECKPOINT 1 S.D. 49                                   */}
+                {/* ========================================================== */}
+                {tourCheckpoints.map((cp) => {
+                  const isCurrent = currentCheckpoint.id === cp.id;
+                  const isHovered = hoveredCp?.id === cp.id;
 
-                  {/* Indikator Arah Penunjuk di Perempatan: Belok Kiri ke Makam & Kanan/Lurus ke Benteng */}
-                  <g pointerEvents="none">
-                    <rect x="332" y="222" width="76" height="15" rx="3" fill="#08140a" stroke="#10b981" strokeWidth="1" />
-                    <text x="370" y="233" fill="#34d399" fontSize="7.5" fontWeight="bold" textAnchor="middle">
-                      ← KE MAKAM
-                    </text>
-                    
-                    <rect x="470" y="325" width="84" height="15" rx="3" fill="#08140a" stroke="#10b981" strokeWidth="1" />
-                    <text x="512" y="336" fill="#34d399" fontSize="7.5" fontWeight="bold" textAnchor="middle">
-                      KE BENTENG →
-                    </text>
-                  </g>
-
-                  {/* ========================================================== */}
-                  {/* PIN TITIK CHECKPOINT 1 S.D. 13 (INTERAKTIF LANGSUNG PINDAH) */}
-                  {/* ========================================================== */}
-                  {tourCheckpoints.map((cp) => {
-                    const isCurrent = currentCheckpoint.id === cp.id;
-                    const isHovered = hoveredCp?.id === cp.id;
-
-                    return (
-                      <g
-                        key={cp.id}
-                        className="cursor-pointer"
-                        onClick={() => handleJumpToVideo(cp.id)}
-                        onMouseEnter={() => setHoveredCp(cp)}
-                        onMouseLeave={() => setHoveredCp(null)}
-                      >
-                        {/* Lingkaran Luar Berkedip / Ping jika Aktif */}
-                        {isCurrent && (
-                          <>
-                            <circle
-                              cx={cp.vx}
-                              cy={cp.vy}
-                              r="18"
-                              fill="none"
-                              stroke="#FD6842"
-                              strokeWidth="2"
-                              className="animate-ping opacity-60"
-                            />
-                            <circle
-                              cx={cp.vx}
-                              cy={cp.vy}
-                              r="14"
-                              fill="#FD6842"
-                              fillOpacity="0.25"
-                            />
-                          </>
-                        )}
-
-                        {/* Lingkaran Inti Node */}
+                  return (
+                    <g
+                      key={cp.id}
+                      className="cursor-pointer"
+                      onClick={() => handleJumpToVideo(cp.id)}
+                      onMouseEnter={() => setHoveredCp(cp)}
+                      onMouseLeave={() => setHoveredCp(null)}
+                    >
+                      {isCurrent && (
                         <circle
                           cx={cp.vx}
                           cy={cp.vy}
-                          r={isCurrent ? "12" : isHovered ? "11" : "9"}
-                          fill={isCurrent ? "#FD6842" : "#10b981"}
-                          stroke="#FFFFFF"
-                          strokeWidth={isCurrent ? "2.5" : "1.8"}
-                          filter={isCurrent ? "url(#glow)" : undefined}
-                          className="transition-all duration-200"
+                          r="15"
+                          fill="#B8392B"
+                          fillOpacity="0.22"
+                          stroke="#B8392B"
+                          strokeWidth="1.2"
                         />
-
-                        {/* Angka Langkah Checkpoint 1 - 13 */}
-                        <text
-                          x={cp.vx}
-                          y={cp.vy + 3.5}
-                          fill="#FFFFFF"
-                          fontSize={isCurrent ? "10" : "8.5"}
-                          fontWeight="bold"
-                          textAnchor="middle"
-                          pointerEvents="none"
-                        >
-                          {cp.step}
-                        </text>
-
-                        {/* Label Badge "POSISI ANDA" Mengambang */}
-                        {isCurrent && (
-                          <g pointerEvents="none">
-                            <rect
-                              x={cp.vx - 36}
-                              y={cp.vy - 28}
-                              width="72"
-                              height="16"
-                              rx="4"
-                              fill="#0a0d0a"
-                              stroke="#FD6842"
-                              strokeWidth="1.2"
-                            />
-                            <text
-                              x={cp.vx}
-                              y={cp.vy - 16}
-                              fill="#FD6842"
-                              fontSize="8"
-                              fontWeight="bold"
-                              textAnchor="middle"
-                            >
-                              POSISI ANDA
-                            </text>
-                          </g>
-                        )}
-                      </g>
-                    );
-                  })}
-
-                  {/* Kompas Mata Angin & Skala Arsitektur */}
-                  <g transform="translate(930, 45)">
-                    <circle cx="0" cy="0" r="18" fill="#0c120c" stroke="#253525" strokeWidth="1.5" />
-                    <line x1="0" y1="12" x2="0" y2="-12" stroke="#486048" strokeWidth="1.5" />
-                    <line x1="-12" y1="0" x2="12" y2="0" stroke="#486048" strokeWidth="1.5" />
-                    <polygon points="0,-16 -4,-4 4,-4" fill="#FD6842" />
-                    <text x="0" y="-20" fill="#FD6842" fontSize="9" fontWeight="black" textAnchor="middle">
-                      U
-                    </text>
-                  </g>
-
-                  {/* Legenda Peta Vektor */}
-                  <g transform="translate(30, 30)">
-                    <rect x="0" y="0" width="180" height="65" rx="6" fill="#080c08" stroke="#1d291d" strokeWidth="1" fillOpacity="0.9" />
-                    <circle cx="15" cy="18" r="5" fill="#FD6842" />
-                    <text x="28" y="21" fill="#FFFFFF" fontSize="9" fontWeight="bold">Posisi Saat Ini</text>
-                    
-                    <circle cx="15" cy="36" r="5" fill="#10b981" />
-                    <text x="28" y="39" fill="#b0c0b0" fontSize="9">Titik 360 Aktif (1-13)</text>
-                    
-                    <rect x="10" y="47" width="10" height="10" rx="2" fill="#182c1b" stroke="#10b981" strokeWidth="1" />
-                    <text x="28" y="56" fill="#b0c0b0" fontSize="9">Zona Ruangan Benteng</text>
-                  </g>
-                </svg>
-              </div>
-            ) : (
-              /* ============================================================== */
-              /* FOTO PAPAN MAKET ASLI BENTENG WILLEM I (DENAH-BENTENG.JPG)     */
-              /* ============================================================== */
-              <div 
-                className="relative mx-auto rounded-xl overflow-hidden border border-[#232b23] shadow-2xl bg-[#090d09] select-none"
-                style={{
-                  aspectRatio: "576 / 1024",
-                  maxHeight: "min(58vh, 560px)",
-                  width: "auto"
-                }}
-              >
-                {/* Gambar Maket Asli Utuh */}
-                <img
-                  src="/gambar/denah-benteng.jpg"
-                  alt="Denah Maket Benteng Fort Willem I"
-                  className="w-full h-full object-contain pointer-events-none filter brightness-[0.96] contrast-[1.04]"
-                />
-
-                {/* Garis Rute Halus Antara Titik-Titik Video */}
-                <svg className="absolute inset-0 w-full h-full pointer-events-none z-10" viewBox="0 0 100 100" preserveAspectRatio="none">
-                  {/* Rute Masuk: Titik 1 -> 6 -> 7 */}
-                  <path
-                    d="M 13.1 19.9 L 11.2 22.8 L 8.8 25.5 L 6.2 28.0 L 3.5 30.2 L 5.8 33.2 L 10.7 33.2"
-                    fill="none"
-                    stroke="#10b981"
-                    strokeWidth="1.2"
-                    strokeDasharray="2 1.5"
-                    className="opacity-80"
-                  />
-                  {/* Cabang Lurus: Titik 7 -> 8 -> 9 -> 10 */}
-                  <path
-                    d="M 10.7 33.2 L 14.5 34.8 L 19.6 36.2 L 23.5 36.8"
-                    fill="none"
-                    stroke="#10b981"
-                    strokeWidth="1.2"
-                    strokeDasharray="2 1.5"
-                    className="opacity-80"
-                  />
-                  {/* Cabang Kiri: Titik 7 -> 11 -> 12 -> 13 */}
-                  <path
-                    d="M 10.7 33.2 L 14.8 31.8 L 17.5 31.0 L 19.9 30.5"
-                    fill="none"
-                    stroke="#10b981"
-                    strokeWidth="1.2"
-                    strokeDasharray="2 1.5"
-                    className="opacity-80"
-                  />
-                </svg>
-
-                {/* Waypoint 13 Checkpoint Video pada Foto Maket */}
-                {tourCheckpoints.map((cp) => {
-                  const isCurrent = currentCheckpoint.id === cp.id;
-                  return (
-                    <button
-                      key={cp.id}
-                      onClick={() => handleJumpToVideo(cp.id)}
-                      className={`absolute -translate-x-1/2 -translate-y-1/2 z-30 flex items-center justify-center transition-all cursor-pointer ${
-                        isCurrent
-                          ? "w-7 h-7 rounded-full bg-[#FD6842] text-white shadow-[0_0_18px_#FD6842] ring-4 ring-white scale-110 z-40"
-                          : "w-5 h-5 rounded-full bg-[#10b981] hover:bg-[#34d399] text-white shadow-md ring-1 ring-white/60 hover:scale-125"
-                      }`}
-                      style={{ left: `${cp.photoX}%`, top: `${cp.photoY}%` }}
-                      title={`Titik ${cp.step}: ${cp.name} (Klik untuk langsung pindah)`}
-                    >
-                      {isCurrent && (
-                        <span className="absolute -inset-2 rounded-full bg-[#FD6842]/50 animate-ping pointer-events-none" />
                       )}
-                      <span className="text-[9px] font-black">{cp.step}</span>
 
-                      {/* Label Teks Mengambang di Titik Aktif */}
+                      <circle
+                        cx={cp.vx}
+                        cy={cp.vy}
+                        r={isCurrent ? "11.5" : isHovered ? "10.5" : "8.5"}
+                        fill={isCurrent ? "#B8392B" : isHovered ? "#C5A267" : "#322B24"}
+                        stroke={isCurrent ? "#FAF6EE" : "#D6B883"}
+                        strokeWidth={isCurrent ? "2.4" : "1.5"}
+                      />
+
+                      <text
+                        x={cp.vx}
+                        y={cp.vy + 3}
+                        fill={isHovered && !isCurrent ? "#141210" : "#FAF6EE"}
+                        fontSize={isCurrent ? "9" : cp.step >= 10 ? "7.4" : "8"}
+                        fontWeight="bold"
+                        textAnchor="middle"
+                        pointerEvents="none"
+                      >
+                        {cp.step}
+                      </text>
+
                       {isCurrent && (
-                        <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#0a0d0a]/95 text-[#FD6842] text-[8px] font-bold px-1.5 py-0.5 rounded border border-[#FD6842]/50 shadow-lg pointer-events-none">
-                          POSISI ANDA
-                        </span>
+                        <g pointerEvents="none">
+                          <rect
+                            x={cp.vx - 34}
+                            y={cp.vy - 27}
+                            width="68"
+                            height="15"
+                            rx="4"
+                            fill="#161310"
+                            stroke="#B8392B"
+                            strokeWidth="1.2"
+                          />
+                          <text
+                            x={cp.vx}
+                            y={cp.vy - 16.5}
+                            fill="#F2C6B8"
+                            fontSize="7.4"
+                            fontWeight="bold"
+                            textAnchor="middle"
+                          >
+                            POSISI ANDA
+                          </text>
+                        </g>
                       )}
-                    </button>
+                    </g>
                   );
                 })}
+
+                {/* Kompas Utara */}
+                <g transform="translate(1055, 44)">
+                  <circle cx="0" cy="0" r="18" fill="#1A1714" stroke="#362E26" strokeWidth="1.4" />
+                  <line x1="0" y1="12" x2="0" y2="-12" stroke="#5A4F42" strokeWidth="1.3" />
+                  <line x1="-12" y1="0" x2="12" y2="0" stroke="#5A4F42" strokeWidth="1.3" />
+                  <polygon points="0,-16 -4,-4 4,-4" fill="#B8392B" />
+                  <text x="0" y="-20" fill="#E6CFA3" fontSize="9" fontWeight="bold" textAnchor="middle">
+                    U
+                  </text>
+                </g>
+
+                {/* Legenda Peta Vektor */}
+                <g transform="translate(24, 18)">
+                  <rect x="0" y="0" width="196" height="68" rx="6" fill="#191613" stroke="#332C24" strokeWidth="1.1" fillOpacity="0.96" />
+                  <circle cx="15" cy="18" r="5" fill="#B8392B" stroke="#FAF6EE" strokeWidth="1" />
+                  <text x="28" y="21" fill="#F4EFE6" fontSize="9" fontWeight="bold">
+                    Posisi Saat Ini
+                  </text>
+
+                  <circle cx="15" cy="36" r="5" fill="#322B24" stroke="#D6B883" strokeWidth="1.2" />
+                  <text x="28" y="39" fill="#C9BEB0" fontSize="9">
+                    Titik 360 Aktif (1-{tourCheckpoints.length})
+                  </text>
+
+                  <rect x="10" y="48" width="10" height="10" rx="2" fill="#231E19" stroke="#9B7E52" strokeWidth="1" />
+                  <text x="28" y="57" fill="#C9BEB0" fontSize="9">
+                    Zona Ruangan Benteng
+                  </text>
+                </g>
+              </svg>
+            ) : (
+              /* ============================================================== */
+              /* FOTO PAPAN MAKET ASLI BENTENG WILLEM I — BISA DI-ZOOM & PAN    */
+              /* ============================================================== */
+              <div className="relative w-full h-full flex items-center justify-center min-h-0">
+                {/* Kontrol Zoom Foto Maket */}
+                <div className="absolute top-2 right-2 z-50 flex items-center gap-1 bg-[#181512]/95 backdrop-blur-md border border-[#352E26] rounded-xl px-2 py-1.5 shadow-xl">
+                  <button
+                    type="button"
+                    onClick={() => applyZoom(photoZoom - 0.5)}
+                    disabled={photoZoom <= 1}
+                    className="w-7 h-7 rounded-lg bg-[#231E19] hover:bg-[#A93226] disabled:opacity-35 text-[#F4EFE6] flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+                    title="Perkecil Peta"
+                    aria-label="Perkecil Peta"
+                  >
+                    <ZoomOut size={14} />
+                  </button>
+                  <span className="text-[11px] font-bold text-[#E6CFA3] min-w-[42px] text-center">
+                    {photoZoom.toFixed(1)}x
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => applyZoom(photoZoom + 0.5)}
+                    disabled={photoZoom >= 4.5}
+                    className="w-7 h-7 rounded-lg bg-[#231E19] hover:bg-[#A93226] disabled:opacity-35 text-[#F4EFE6] flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+                    title="Perbesar Foto agar Angka Berjarak"
+                    aria-label="Perbesar Peta"
+                  >
+                    <ZoomIn size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyZoom(1)}
+                    className="w-7 h-7 rounded-lg bg-[#231E19] hover:bg-white/15 text-[#B7AEA2] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                    title="Reset Zoom"
+                    aria-label="Reset Zoom"
+                  >
+                    <RotateCcw size={13} />
+                  </button>
+                </div>
+
+                <div className="hidden sm:flex absolute bottom-2 left-2 z-40 items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#161310]/88 border border-[#2F2821] text-[10px] text-[#C9BEB0] pointer-events-none">
+                  <span>Gunakan tombol + / scroll mouse untuk memperbesar agar angka berjarak • Seret untuk menggeser</span>
+                </div>
+
+                {/* Viewport Foto Maket */}
+                <div
+                  ref={photoViewportRef}
+                  onPointerDown={handlePhotoPointerDown}
+                  onPointerMove={handlePhotoPointerMove}
+                  onPointerUp={handlePhotoPointerUp}
+                  onPointerLeave={handlePhotoPointerUp}
+                  className={`relative mx-auto rounded-xl overflow-hidden border border-[#2F2821] shadow-2xl bg-[#12100E] select-none touch-none ${
+                    photoZoom > 1 ? (isDraggingPhoto ? "cursor-grabbing" : "cursor-grab") : "cursor-default"
+                  }`}
+                  style={{
+                    aspectRatio: "576 / 1024",
+                    maxHeight: "100%",
+                    maxWidth: "100%",
+                    height: "100%",
+                    width: "auto",
+                  }}
+                >
+                  <div
+                    className="relative w-full h-full origin-center transition-transform duration-150 ease-out"
+                    style={{
+                      transform: `translate(${photoPan.x}px, ${photoPan.y}px) scale(${photoZoom})`,
+                    }}
+                  >
+                    <img
+                      src="/gambar/denah-benteng.jpg"
+                      alt="Denah Maket Benteng Fort Willem I"
+                      draggable={false}
+                      className="w-full h-full object-contain pointer-events-none filter brightness-[0.96] contrast-[1.04]"
+                    />
+
+                    {/* Rute Halus 1..49 pada Foto Maket */}
+                    <svg
+                      className="absolute inset-0 w-full h-full pointer-events-none z-10"
+                      viewBox="0 0 100 100"
+                      preserveAspectRatio="none"
+                    >
+                      {ROUTE_PATHS.map((seg, i) => (
+                        <path
+                          key={`photo-path-${i}`}
+                          d={buildSvgPath(seg.steps, "photo")}
+                          fill="none"
+                          stroke={seg.color}
+                          strokeWidth={Math.max(0.32, 0.85 / Math.sqrt(photoZoom))}
+                          strokeDasharray={`${1.4 / Math.sqrt(photoZoom)} ${1.0 / Math.sqrt(photoZoom)}`}
+                          className="opacity-90"
+                        />
+                      ))}
+                    </svg>
+
+                    {/* 49 Waypoint Angka (Mengecil Relatif Ketika Zoom sehingga Berjarak Rapi) */}
+                    {tourCheckpoints.map((cp) => {
+                      const isCurrent = currentCheckpoint.id === cp.id;
+                      return (
+                        <button
+                          key={cp.id}
+                          type="button"
+                          onClick={() => handleJumpToVideo(cp.id)}
+                          className={`absolute z-30 flex items-center justify-center rounded-full text-[#FAF6EE] transition-colors cursor-pointer ${
+                            isCurrent
+                              ? "w-5 h-5 bg-[#B8392B] ring-2 ring-[#FAF6EE] z-40 font-black shadow-lg"
+                              : "w-3.5 h-3.5 bg-[#2A241E] hover:bg-[#C5A267] hover:text-[#141210] shadow-sm ring-[0.9px] ring-[#D6B883] font-bold"
+                          }`}
+                          style={{
+                            left: `${cp.photoX}%`,
+                            top: `${cp.photoY}%`,
+                            transform: `translate(-50%, -50%) scale(${
+                              isCurrent ? photoPinScale * 1.15 : photoPinScale
+                            })`,
+                          }}
+                          title={`Titik ${cp.step}: ${cp.name} (Klik untuk langsung pindah)`}
+                        >
+                          <span className={isCurrent ? "text-[8px]" : cp.step >= 10 ? "text-[6.5px]" : "text-[7px]"}>
+                            {cp.step}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
           </div>
 
-          {/* Footer Bar: Informasi Titik Terpilih / Ruangan */}
-          <div className="px-3 sm:px-6 py-2.5 bg-[#080c08] border-t border-[#1c241c] flex items-center justify-between gap-3 flex-shrink-0">
+          {/* Footer Bar */}
+          <div className="px-3 sm:px-5 py-2.5 bg-[#05140F] border-t border-[#0D4735]/70 flex items-center justify-between gap-3 flex-shrink-0">
             {selectedRoom && selectedRoom.status === "upcoming" ? (
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 mb-0.5">
-                  <span className="text-[10px] uppercase font-bold text-[#FD6842] tracking-wider">
+                <div className="flex items-center gap-2 mb-0.5 min-w-0">
+                  <span className="text-[10px] uppercase font-bold text-[#F5EBD6] tracking-wider truncate">
                     Ruangan #{selectedRoom.number}: {selectedRoom.name}
                   </span>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-medium flex items-center gap-1">
+                  <span className="hidden sm:inline-flex text-[9px] px-1.5 py-0.5 rounded bg-[#08221A] text-[#EADBC0] border border-[#0D4735] font-medium items-center gap-1 whitespace-nowrap flex-shrink-0">
                     <AlertCircle size={10} /> Tahap Rekaman Selanjutnya
                   </span>
                 </div>
-                <p className="text-[11px] text-[#8e998e] truncate max-w-sm sm:max-w-md">
+                <p className="text-[11px] text-[#EADBC0]/75 truncate max-w-sm sm:max-w-md">
                   {selectedRoom.description}
                 </p>
               </div>
             ) : (
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 mb-0.5">
-                  <span className="text-[10px] uppercase font-bold text-[#FD6842] tracking-wider">
-                    Titik {currentCheckpoint.step} dari 13: {currentCheckpoint.fullTitle}
+                <div className="flex items-center gap-2 mb-0.5 min-w-0">
+                  <span className="text-[10px] uppercase font-bold text-[#FAF3E3] tracking-wider truncate">
+                    Titik {currentCheckpoint.step} dari {tourCheckpoints.length}: {currentCheckpoint.fullTitle}
                   </span>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium flex items-center gap-1">
+                  <span className="hidden sm:inline-flex text-[9px] px-1.5 py-0.5 rounded bg-[#064E3B]/75 text-[#FAF3E3] border border-[#F5EBD6]/25 font-medium items-center gap-1 whitespace-nowrap flex-shrink-0">
                     <Check size={10} /> Video 360 Aktif
                   </span>
                 </div>
-                <p className="text-[11px] text-[#8e998e] truncate max-w-sm sm:max-w-md">
+                <p className="text-[11px] text-[#EADBC0]/75 truncate max-w-sm sm:max-w-md">
                   {currentCheckpoint.desc}
                 </p>
               </div>
             )}
 
-            {/* Tombol Aksi Bersih & Jelas */}
             <div className="flex items-center gap-2 flex-shrink-0">
               {selectedRoom && selectedRoom.status === "upcoming" ? (
                 <>
                   <button
                     disabled
-                    className="py-1.5 px-3 rounded-lg bg-[#141b14] border border-[#232d23] text-[#718071] text-[11px] font-medium whitespace-nowrap cursor-not-allowed flex items-center gap-1.5"
+                    className="py-1.5 px-3 rounded-lg bg-[#08221A] border border-[#0D4735] text-[#EADBC0]/50 text-[11px] font-medium whitespace-nowrap cursor-not-allowed flex items-center gap-1.5"
                     title="Video untuk ruangan ini belum tersedia"
                   >
                     <span>Video Belum Ada</span>
                   </button>
                   <button
                     onClick={() => handleJumpToVideo(currentCheckpoint.id)}
-                    className="py-1.5 px-3.5 rounded-lg bg-[#FD6842] hover:bg-[#e05835] text-white text-[11px] font-semibold whitespace-nowrap transition-all shadow-md flex items-center gap-1"
+                    className="py-1.5 px-3.5 rounded-lg bg-[#7B1E26] hover:bg-[#65161D] border border-[#F5EBD6]/25 text-[#FAF3E3] text-[11px] font-semibold whitespace-nowrap transition-all shadow-md flex items-center gap-1 cursor-pointer"
                   >
                     <span>Lanjut Tur</span>
                     <ArrowRight size={12} />
@@ -1013,7 +963,7 @@ export default function ExpandedMapModal({
               ) : (
                 <button
                   onClick={() => handleJumpToVideo(currentCheckpoint.id)}
-                  className="py-1.5 px-3.5 rounded-lg bg-[#FD6842] hover:bg-[#e05835] text-white text-[11px] font-semibold whitespace-nowrap transition-all shadow-md flex items-center gap-1.5"
+                  className="py-1.5 px-3.5 rounded-lg bg-[#7B1E26] hover:bg-[#65161D] border border-[#F5EBD6]/25 text-[#FAF3E3] text-[11px] font-semibold whitespace-nowrap transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
                 >
                   <Video size={13} />
                   <span>Jelajahi Titik Ini</span>

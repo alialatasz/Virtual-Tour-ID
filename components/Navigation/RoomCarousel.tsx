@@ -107,7 +107,7 @@ export default function RoomCarousel({ onRoomClick, onInfoClick, currentSceneId 
           className="flex items-center justify-between mb-3 pointer-events-auto"
         >
           <div className="flex items-center gap-3">
-            <h3 className="font-serif text-white text-base sm:text-xl drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] font-semibold flex items-center gap-2">
+            <h3 className="font-serif text-white text-base sm:text-xl font-semibold flex items-center gap-2">
               <span>Eksplorasi Ruangan</span>
             </h3>
 
@@ -116,7 +116,7 @@ export default function RoomCarousel({ onRoomClick, onInfoClick, currentSceneId 
               <button
                 type="button"
                 onClick={() => handleScroll("left")}
-                className="w-7 h-7 rounded-lg bg-[#0a0d0a]/90 hover:bg-[#FD6842] hover:text-white border border-white/15 text-[#8e998e] flex items-center justify-center transition-colors shadow-md cursor-pointer"
+                className="w-7 h-7 rounded-lg bg-[#061812]/70 backdrop-blur-md hover:bg-[#7B1E26] text-[#FAF3E3] border border-[#F5EBD6]/25 flex items-center justify-center transition-colors shadow-md cursor-pointer"
                 title="Geser area ke kiri"
               >
                 <ChevronLeft size={15} />
@@ -124,7 +124,7 @@ export default function RoomCarousel({ onRoomClick, onInfoClick, currentSceneId 
               <button
                 type="button"
                 onClick={() => handleScroll("right")}
-                className="w-7 h-7 rounded-lg bg-[#0a0d0a]/90 hover:bg-[#FD6842] hover:text-white border border-white/15 text-[#8e998e] flex items-center justify-center transition-colors shadow-md cursor-pointer"
+                className="w-7 h-7 rounded-lg bg-[#061812]/70 backdrop-blur-md hover:bg-[#7B1E26] text-[#FAF3E3] border border-[#F5EBD6]/25 flex items-center justify-center transition-colors shadow-md cursor-pointer"
                 title="Geser area ke kanan"
               >
                 <ChevronRight size={15} />
@@ -136,19 +136,19 @@ export default function RoomCarousel({ onRoomClick, onInfoClick, currentSceneId 
           <button
             type="button"
             onClick={() => onInfoClick && currentSceneId && onInfoClick(currentSceneId)}
-            className="text-[11px] sm:text-xs text-history-marigold flex items-center gap-1.5 sm:gap-2 font-bold bg-history-seashell/95 hover:bg-[#FD6842] hover:text-white px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full border border-history-marigold/30 shadow-lg cursor-pointer transition-all"
+            className="group text-[11px] sm:text-xs text-[#FAF3E3] flex items-center gap-1.5 sm:gap-2 font-bold bg-[#061812]/75 backdrop-blur-md hover:bg-[#7B1E26] hover:border-[#F5EBD6]/45 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full border border-[#F5EBD6]/25 shadow-md cursor-pointer transition-colors"
             title="Buka info sejarah ruangan ini"
           >
             <span>Klik Area Untuk Info</span>
-            <MousePointerClick size={13} />
+            <MousePointerClick size={13} className="text-[#D47A82] group-hover:text-[#FAF3E3]" />
           </button>
         </motion.div>
 
-        {/* Carousel Ruangan dengan Highlight Stroke Oranye & Auto Center */}
+        {/* Carousel Ruangan dengan Tema Glassmorphism Emerald Maroon Cream */}
         <div
           ref={carouselRef}
           onWheel={handleWheel}
-          className="flex gap-3 sm:gap-5 overflow-x-auto py-2 pb-3 pointer-events-auto select-none scrollbar-thin scrollbar-thumb-white/20 hover:scrollbar-thumb-[#FD6842]/70 scrollbar-track-transparent"
+          className="flex gap-3 sm:gap-5 overflow-x-auto py-2 pb-3 pointer-events-auto select-none scrollbar-thin scrollbar-thumb-[#F5EBD6]/25 hover:scrollbar-thumb-[#9E2A35]/80 scrollbar-track-transparent"
         >
           {availableRooms.map((room) => {
             const isActive = currentSceneId === room.id;
@@ -160,35 +160,35 @@ export default function RoomCarousel({ onRoomClick, onInfoClick, currentSceneId 
                   cardRefs.current[room.id] = el;
                 }}
                 onClick={() => handleCardClick(room.id)}
-                className={`relative flex-shrink-0 w-60 sm:w-72 rounded-2xl overflow-hidden cursor-pointer group transition-all duration-300 shadow-xl ${
+                className={`relative flex-shrink-0 w-60 sm:w-72 rounded-2xl overflow-hidden cursor-pointer group transition-all duration-300 backdrop-blur-md ${
                   isActive
-                    ? "bg-[#FFF8F0] ring-4 ring-[#FD6842] border-2 border-[#FD6842] shadow-[0_0_35px_rgba(253,104,66,0.65)] scale-[1.03] z-10"
-                    : "bg-history-seashell border-2 border-history-ivy/10 hover:border-[#FD6842]/60 hover:scale-[1.01]"
+                    ? "bg-[#061D15]/85 border-2 border-[#9E2A35] ring-1 ring-[#F5EBD6]/35 scale-[1.03] z-10 shadow-xl"
+                    : "bg-[#061812]/70 border border-[#F5EBD6]/20 hover:border-[#065F46] hover:bg-[#062219]/80 hover:scale-[1.01] shadow-lg"
                 }`}
               >
-                {/* Badge Penanda Lokasi Aktif Saat Ini dengan Stroke Oranye */}
+                {/* Badge Penanda Lokasi Aktif Saat Ini */}
                 {isActive && (
-                  <div className="absolute top-2.5 left-2.5 z-20 px-2.5 py-1 rounded-full bg-[#FD6842] text-white text-[9px] sm:text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-lg">
-                    <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+                  <div className="absolute top-2.5 left-2.5 z-20 px-2.5 py-1 rounded-full bg-[#7B1E26] border border-[#F5EBD6]/35 text-[#FAF3E3] text-[9px] sm:text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-md">
+                    <span className="w-2 h-2 rounded-full bg-[#FAF3E3]" />
                     <span className="flex items-center gap-1">
                       <MapPin size={11} className="stroke-[2.5]" /> Lokasi Anda
                     </span>
                   </div>
                 )}
 
-                <div className="h-28 sm:h-32 overflow-hidden relative border-b-2 border-history-ivy/10 bg-[#1a201a]">
+                <div className="h-28 sm:h-32 overflow-hidden relative border-b border-[#F5EBD6]/15">
                   <img
                     src={room.imgAfter || "/gambar/tahanan-kini.jpg"}
                     alt={room.title}
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#04100C]/65 via-transparent to-transparent" />
                 </div>
 
-                <div className={`p-3 sm:p-4 ${isActive ? "bg-[#FFF8F0]" : "bg-history-seashell"}`}>
+                <div className="p-3 sm:p-4 bg-[#061812]/65">
                   <h4
                     className={`font-serif font-bold text-sm sm:text-base mb-1 transition-colors line-clamp-1 ${
-                      isActive ? "text-[#FD6842]" : "text-history-ivy group-hover:text-history-marigold"
+                      isActive ? "text-[#F5EBD6]" : "text-[#FAF3E3] group-hover:text-[#F5EBD6]"
                     }`}
                   >
                     {room.title}
@@ -196,8 +196,8 @@ export default function RoomCarousel({ onRoomClick, onInfoClick, currentSceneId 
                   <p
                     className={`text-[10px] sm:text-xs font-medium leading-relaxed border-l-2 pl-2 transition-all line-clamp-2 ${
                       isActive
-                        ? "text-[#4a2e20] border-[#FD6842]"
-                        : "text-history-ivy/80 border-transparent group-hover:border-history-marigold"
+                        ? "text-[#FAF3E3] border-[#9E2A35]"
+                        : "text-[#EADBC0] border-[#F5EBD6]/30 group-hover:border-[#065F46]"
                     }`}
                   >
                     {room.shortDesc || room.historyDesc}

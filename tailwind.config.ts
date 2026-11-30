@@ -42,14 +42,17 @@ const config: Config = {
           DEFAULT: "oklch(var(--card))",
           foreground: "oklch(var(--card-foreground))",
         },
-        // Palet Warna Sejarah Kustom
+        // Palet Warna Heritage: Emerald, Maroon & Cream
         history: {
-          seashell: '#FCF4EA',
-          olive: '#BAB759',
-          peach: '#FECCA5',
-          marigold: '#FD6842',
+          seashell: '#FAF3E3',
+          cream: '#F5EBD6',
+          maroon: '#7B1E26',
+          emerald: '#065F46',
+          olive: '#064E3B',
+          peach: '#EADBC0',
+          marigold: '#D47A82',
           sky: '#C1DFE3',
-          ivy: '#548749',
+          ivy: '#047857',
         }
       },
       borderRadius: {

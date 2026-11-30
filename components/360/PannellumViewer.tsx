@@ -112,20 +112,20 @@ export default function PannellumViewer({ currentScene, onHotspotClick, onSceneC
         {/* Radar Minimap - Kanan Atas (Muncul 100%) */}
         <div 
           id="radar-minimap"
-          className="absolute top-24 right-4 sm:top-28 sm:right-8 z-[50] pointer-events-auto p-3 sm:p-4 bg-[#0a0d0a]/90 backdrop-blur-md border border-[#2a302a] rounded-2xl transition-all shadow-lg"
+          className="absolute top-24 right-4 sm:top-28 sm:right-8 z-[50] pointer-events-auto p-3 sm:p-4 bg-[#061812]/90 backdrop-blur-md border border-[#F5EBD6]/20 rounded-2xl transition-all shadow-lg"
         >
-          <p className="text-[8px] sm:text-[9px] font-medium text-[#8e998e] mb-3 text-center uppercase tracking-[0.2em]">
+          <p className="text-[8px] sm:text-[9px] font-medium text-[#EADBC0] mb-3 text-center uppercase tracking-[0.2em]">
             Arah Pandang
           </p>
-          <div className="relative w-24 h-24 rounded-full border border-[#2a302a] bg-[#050705] overflow-hidden mx-auto">
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-[#FD6842] rounded-full z-20"></div>
+          <div className="relative w-24 h-24 rounded-full border border-[#065F46] bg-[#04100C] overflow-hidden mx-auto">
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-[#9E2A35] rounded-full z-20"></div>
             <div ref={radarRef} className="absolute top-1/2 left-1/2 z-10" style={{ width: 0, height: 0 }}>
               <div 
                 className="absolute top-0 left-0 -translate-x-1/2 -translate-y-full pointer-events-none transition-transform duration-75 origin-bottom"
                 style={{
                   borderLeft: "35px solid transparent",
                   borderRight: "35px solid transparent",
-                  borderTop: "50px solid rgba(253, 104, 66, 0.4)"
+                  borderTop: "50px solid rgba(123, 30, 38, 0.45)"
                 }}
               ></div>
             </div>

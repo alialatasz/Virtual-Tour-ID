@@ -26,8 +26,8 @@ const glacial = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "JelajahVirtual ID",
-  description: "Tur Virtual 360 Derajat Historis Benteng Fort Willem I (Benteng Pendem Ambarawa)",
+  title: "Jelajah Sejarah",
+  description: "Jelajah Sejarah 360 Derajat Benteng Fort Willem I (Benteng Pendem Ambarawa)",
 };
 
 export default function RootLayout({
@@ -41,7 +41,7 @@ export default function RootLayout({
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css" />
         <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js" async></script>
       </head>
-      <body className={cn("font-sans antialiased selection:bg-amber-500 selection:text-white")}>
+      <body className={cn("font-sans antialiased selection:bg-[#7B1E26] selection:text-[#FAF3E3]")}>
         {children}
       </body>
     </html>
