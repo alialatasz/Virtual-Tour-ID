@@ -97,6 +97,11 @@ export default function Home() {
       const t = setTimeout(() => {
         setTypedCount(targetCount);
         audioRef.current?.playKeystroke(targetCount);
+        if (targetCount === TOTAL_CHARS) {
+          setTimeout(() => {
+            audioRef.current?.playLineSweep();
+          }, 90);
+        }
       }, elapsed);
       timers.push(t);
       elapsed += charStepMs;
@@ -107,9 +112,14 @@ export default function Home() {
     };
   }, [showIntro, typeRunId]);
 
-  const handleStart = () => {
-    audioRef.current?.dispose();
+  const handleStart = async () => {
+    const activeAudio = audioRef.current;
     audioRef.current = null;
+    if (activeAudio) {
+      await activeAudio.unlock();
+      activeAudio.playWhoosh();
+      setTimeout(() => activeAudio.dispose(), 900);
+    }
     setShowIntro(false);
     sessionStorage.setItem("hasSeenIntro", "true");
   };
@@ -169,69 +179,71 @@ export default function Home() {
               }}
             ></div>
 
-            <div className="relative z-30 flex flex-col items-center text-center px-4 w-full max-w-5xl">
-              <motion.div
-                initial={{ y: 20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.5, duration: 1.5 }}
-                className="flex items-center gap-4 mb-8 sm:mb-12"
-              >
-                <div className="h-[1px] w-8 sm:w-16 bg-[#F5EBD6]/30"></div>
-                <span className="text-[#EADBC0] text-[10px] sm:text-xs tracking-[0.5em]">
-                  EST. 2026
-                </span>
-                <div className="h-[1px] w-8 sm:w-16 bg-[#F5EBD6]/30"></div>
-              </motion.div>
-              {/* Judul Opsi 4: Kronik Typewriter Pelan & Sinkron Audio Mesin Tik */}
-              <div className="min-h-[120px] sm:min-h-[175px] md:min-h-[240px] flex flex-col items-center justify-center w-full select-none">
-                <div className="font-serif font-medium text-5xl sm:text-7xl md:text-[8rem] text-[#FAF3E3] tracking-wide uppercase leading-[0.9] sm:leading-[0.88] flex justify-center items-center min-h-[1em]">
-                  <span>{LINE_ONE.slice(0, Math.min(typedCount, LINE_ONE.length))}</span>
-                  {typedCount <= LINE_ONE.length && (
-                    <motion.span
-                      animate={{ opacity: [1, 0, 1] }}
-                      transition={{ duration: 0.75, repeat: Infinity }}
-                      className="inline-block w-[3px] sm:w-[5px] h-10 sm:h-16 md:h-24 bg-[#FAF3E3]/85 ml-2"
-                    />
-                  )}
-                </div>
-
-                <div className="relative flex flex-col items-center mt-1 sm:mt-2 min-h-[1em]">
-                  <div className="font-serif font-medium text-5xl sm:text-7xl md:text-[8rem] text-[#9E2A35] tracking-wide uppercase leading-[0.9] sm:leading-[0.88] flex justify-center items-center min-h-[1em]">
-                    <span>
-                      {typedCount > LINE_ONE.length
-                        ? LINE_TWO.slice(0, typedCount - LINE_ONE.length)
-                        : "\u00A0"}
-                    </span>
-                    {typedCount > LINE_ONE.length && (
+            <div className="relative z-30 flex flex-col items-center justify-between sm:justify-center min-h-[100dvh] sm:min-h-0 pt-14 pb-10 sm:py-0 text-center px-4 w-full max-w-5xl">
+              <div className="flex flex-col items-center w-full mt-2 sm:mt-0">
+                <motion.div
+                  initial={{ y: 20, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  transition={{ delay: 0.5, duration: 1.5 }}
+                  className="flex items-center gap-4 mb-6 sm:mb-10"
+                >
+                  <div className="h-[1px] w-8 sm:w-16 bg-[#F5EBD6]/30"></div>
+                  <span className="text-[#EADBC0] text-[10px] sm:text-xs tracking-[0.5em]">
+                    EST. 2026
+                  </span>
+                  <div className="h-[1px] w-8 sm:w-16 bg-[#F5EBD6]/30"></div>
+                </motion.div>
+                {/* Judul Opsi 4: Kronik Typewriter Pelan & Sinkron Audio Mesin Tik */}
+                <div className="min-h-[135px] sm:min-h-[175px] md:min-h-[240px] flex flex-col items-center justify-center w-full select-none">
+                  <div className="font-serif font-medium text-[3.75rem] sm:text-7xl md:text-[8rem] text-[#FAF3E3] tracking-wide uppercase leading-[0.88] flex justify-center items-center min-h-[1em]">
+                    <span>{LINE_ONE.slice(0, Math.min(typedCount, LINE_ONE.length))}</span>
+                    {typedCount <= LINE_ONE.length && (
                       <motion.span
                         animate={{ opacity: [1, 0, 1] }}
                         transition={{ duration: 0.75, repeat: Infinity }}
-                        className="inline-block w-[3px] sm:w-[5px] h-10 sm:h-16 md:h-24 bg-[#FAF3E3]/85 ml-2"
+                        className="inline-block w-[3px] sm:w-[5px] h-14 sm:h-16 md:h-24 bg-[#FAF3E3]/85 ml-2"
                       />
                     )}
                   </div>
-                  <motion.div
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: typedCount >= TOTAL_CHARS ? 1 : 0 }}
-                    transition={{ duration: 0.85, ease: "easeOut" }}
-                    className="w-full h-[2px] sm:h-[3px] mt-2 origin-left bg-gradient-to-r from-[#9E2A35] via-[#FAF3E3]/70 to-[#9E2A35]"
-                  />
+
+                  <div className="relative flex flex-col items-center mt-1 sm:mt-2 min-h-[1em]">
+                    <div className="font-serif font-medium text-[3.75rem] sm:text-7xl md:text-[8rem] text-[#9E2A35] tracking-wide uppercase leading-[0.88] flex justify-center items-center min-h-[1em]">
+                      <span>
+                        {typedCount > LINE_ONE.length
+                          ? LINE_TWO.slice(0, typedCount - LINE_ONE.length)
+                          : "\u00A0"}
+                      </span>
+                      {typedCount > LINE_ONE.length && (
+                        <motion.span
+                          animate={{ opacity: [1, 0, 1] }}
+                          transition={{ duration: 0.75, repeat: Infinity }}
+                          className="inline-block w-[3px] sm:w-[5px] h-14 sm:h-16 md:h-24 bg-[#FAF3E3]/85 ml-2"
+                        />
+                      )}
+                    </div>
+                    <motion.div
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: typedCount >= TOTAL_CHARS ? 1 : 0 }}
+                      transition={{ duration: 0.85, ease: "easeOut" }}
+                      className="w-full h-[2px] sm:h-[3px] mt-2.5 origin-left bg-gradient-to-r from-[#9E2A35] via-[#FAF3E3]/70 to-[#9E2A35]"
+                    />
+                  </div>
                 </div>
+                <motion.p
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 1.2, duration: 1.2 }}
+                  className="mt-7 sm:mt-10 text-[#EADBC0]/85 font-light text-[11px] sm:text-xs md:text-sm tracking-[0.42em] sm:tracking-[0.8em] uppercase max-w-2xl leading-relaxed"
+                >
+                  Rumah Warisan Cagar Budaya Indonesia
+                </motion.p>
               </div>
-              <motion.p
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 1.2, duration: 1.2 }}
-                className="mt-8 sm:mt-10 text-[#EADBC0]/85 font-light text-[10px] sm:text-xs md:text-sm tracking-[0.6em] sm:tracking-[0.8em] uppercase max-w-2xl"
-              >
-                Rumah Warisan Cagar Budaya Indonesia
-              </motion.p>
 
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 1.6, duration: 1.2 }}
-                className="mt-16 sm:mt-20"
+                className="mt-auto pt-8 pb-3 sm:mt-16 sm:pt-0 sm:pb-0"
               >
                 <ShinyButton
                   label="MULAI JELAJAH"
@@ -274,7 +286,7 @@ export default function Home() {
             }}
           ></div>
         </div>
-        <nav className="fixed top-3 inset-x-3 sm:inset-x-6 lg:inset-x-10 h-16 flex items-center justify-between px-4 sm:px-7 rounded-2xl bg-[#061812]/58 backdrop-blur-2xl border border-[#F5EBD6]/20 shadow-[0_14px_40px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(250,243,227,0.14)] z-50">
+        <nav className="fixed top-3 inset-x-3 sm:inset-x-6 lg:inset-x-10 min-h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 px-3.5 py-2.5 md:py-0 sm:px-7 rounded-2xl bg-[#061812]/58 backdrop-blur-2xl border border-[#F5EBD6]/20 shadow-[0_14px_40px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(250,243,227,0.14)] z-50">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 bg-gradient-to-br from-[#7B1E26] to-[#56131A] border border-[#F5EBD6]/25 rounded-xl flex items-center justify-center shadow-md">
               <Compass className="text-[#FAF3E3] w-5 h-5" />
@@ -283,12 +295,12 @@ export default function Home() {
               Jelajah <span className="text-[#D47A82] font-semibold">Sejarah</span>
             </strong>
           </div>
-          <div className="hidden md:flex items-center gap-2.5 text-xs font-semibold uppercase tracking-widest">
+          <div className="flex items-center gap-1 sm:gap-2.5 w-full md:w-auto justify-between sm:justify-start md:justify-end text-[10px] sm:text-xs font-semibold uppercase tracking-[0.03em] sm:tracking-widest">
             <a
               href="#katalog-koleksi"
               data-variant="maroon"
               data-active="true"
-              className="tactile-conic-btn px-4 py-2 rounded-xl text-[#FAF3E3]"
+              className="tactile-conic-btn px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[#FAF3E3] whitespace-nowrap"
             >
               <span className="relative z-10">Katalog Area</span>
             </a>
@@ -297,7 +309,7 @@ export default function Home() {
               onClick={() => setIsEnteringTour(true)}
               data-variant="emerald"
               data-hover-maroon="true"
-              className="tactile-conic-btn px-4 py-2 rounded-xl text-[#EADBC0] hover:text-[#FAF3E3]"
+              className="tactile-conic-btn px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[#EADBC0] hover:text-[#FAF3E3] whitespace-nowrap"
             >
               <span className="relative z-10">Peta Interaktif</span>
             </Link>
@@ -305,13 +317,13 @@ export default function Home() {
               href="#katalog-koleksi"
               data-variant="emerald"
               data-hover-maroon="true"
-              className="tactile-conic-btn px-4 py-2 rounded-xl text-[#EADBC0] hover:text-[#FAF3E3]"
+              className="tactile-conic-btn px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[#EADBC0] hover:text-[#FAF3E3] whitespace-nowrap"
             >
               <span className="relative z-10">Tentang Kami</span>
             </a>
           </div>
         </nav>
-        <section className="relative pt-36 sm:pt-40 pb-16 sm:pb-20 px-6 md:px-12 z-10 flex flex-col items-center text-center">
+        <section className="relative pt-44 md:pt-40 pb-16 sm:pb-20 px-6 md:px-12 z-10 flex flex-col items-center text-center">
           <h1 className="font-serif text-5xl md:text-6xl lg:text-7xl mb-6 text-[#FAF3E3]">
             Katalog Cagar Budaya
           </h1>

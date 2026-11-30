@@ -107,7 +107,7 @@ export default function RoomCarousel({ onRoomClick, onInfoClick, currentSceneId 
           className="flex items-center justify-between mb-3 pointer-events-auto"
         >
           <div className="flex items-center gap-3">
-            <h3 className="font-serif text-white text-base sm:text-xl font-semibold flex items-center gap-2">
+            <h3 className="font-serif text-[#10B981] text-base sm:text-xl font-semibold flex items-center gap-2 [text-shadow:0_1px_6px_rgba(123,30,38,0.9),0_2px_10px_rgba(94,21,27,0.7)]">
               <span>Eksplorasi Ruangan</span>
             </h3>
 
@@ -148,7 +148,7 @@ export default function RoomCarousel({ onRoomClick, onInfoClick, currentSceneId 
         <div
           ref={carouselRef}
           onWheel={handleWheel}
-          className="flex gap-3 sm:gap-5 overflow-x-auto py-2 pb-3 pointer-events-auto select-none scrollbar-thin scrollbar-thumb-[#F5EBD6]/25 hover:scrollbar-thumb-[#9E2A35]/80 scrollbar-track-transparent"
+          className="flex gap-3 sm:gap-5 overflow-x-auto px-2 -mx-2 py-3 pb-3 pointer-events-auto select-none scrollbar-thin scrollbar-thumb-[#F5EBD6]/25 hover:scrollbar-thumb-[#9E2A35]/80 scrollbar-track-transparent"
         >
           {availableRooms.map((room) => {
             const isActive = currentSceneId === room.id;

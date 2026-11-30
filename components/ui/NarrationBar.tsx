@@ -29,7 +29,7 @@ export default function NarrationBar({ sceneId, narration }: NarrationBarProps) 
   if (!narration) return null;
 
   return (
-    <div className="fixed top-[160px] left-4 right-4 sm:top-[84px] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-50 pointer-events-none flex justify-start sm:justify-center">
+    <div className="fixed top-[224px] left-4 right-4 sm:top-[84px] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-50 pointer-events-none flex justify-start sm:justify-center">
       {isDismissed ? (
         <button
           type="button"

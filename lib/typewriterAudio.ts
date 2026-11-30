@@ -109,6 +109,93 @@ export function createTypewriterAudio() {
     harmonic.stop(now + 0.22);
   };
 
+  const playLineSweep = () => {
+    if (ctx.state !== "running") return;
+    const now = ctx.currentTime;
+
+    // Extended soft air/quill brush glide across paper for 0.8s underline sweep
+    const sweepLen = Math.floor(ctx.sampleRate * 0.82);
+    const sweepBuf = ctx.createBuffer(1, sweepLen, ctx.sampleRate);
+    const data = sweepBuf.getChannelData(0);
+    for (let i = 0; i < sweepLen; i++) {
+      const env = Math.sin((i / sweepLen) * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = sweepBuf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(550, now);
+    filter.frequency.exponentialRampToValueAtTime(2400, now + 0.45);
+    filter.frequency.exponentialRampToValueAtTime(900, now + 0.82);
+    filter.Q.setValueAtTime(2.4, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.01, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.22);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.82);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 0.84);
+  };
+
+  const playWhoosh = () => {
+    if (ctx.state !== "running") return;
+    const now = ctx.currentTime;
+
+    // Cinematic transition whoosh on "MULAI JELAJAH" click
+    const whooshLen = Math.floor(ctx.sampleRate * 0.68);
+    const whooshBuf = ctx.createBuffer(1, whooshLen, ctx.sampleRate);
+    const data = whooshBuf.getChannelData(0);
+    for (let i = 0; i < whooshLen; i++) {
+      const t = i / whooshLen;
+      const env = Math.sin(t * Math.PI) * Math.pow(1 - t, 0.35);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = whooshBuf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(180, now);
+    filter.frequency.exponentialRampToValueAtTime(1650, now + 0.26);
+    filter.frequency.exponentialRampToValueAtTime(220, now + 0.66);
+    filter.Q.setValueAtTime(1.2, now);
+
+    const airGain = ctx.createGain();
+    airGain.gain.setValueAtTime(0.01, now);
+    airGain.gain.linearRampToValueAtTime(0.42, now + 0.16);
+    airGain.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+
+    src.connect(filter);
+    filter.connect(airGain);
+    airGain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 0.7);
+
+    // Subtle deep sub-bass air swell
+    const sub = ctx.createOscillator();
+    sub.type = "sine";
+    sub.frequency.setValueAtTime(115, now);
+    sub.frequency.exponentialRampToValueAtTime(42, now + 0.55);
+
+    const subGain = ctx.createGain();
+    subGain.gain.setValueAtTime(0.01, now);
+    subGain.gain.linearRampToValueAtTime(0.24, now + 0.12);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.6);
+  };
+
   const dispose = () => {
     if (ctx.state !== "closed") {
       ctx.close().catch(() => {});
@@ -122,6 +209,8 @@ export function createTypewriterAudio() {
     unlock,
     playKeystroke,
     playCarriageReturn,
+    playLineSweep,
+    playWhoosh,
     dispose,
   };
 }
