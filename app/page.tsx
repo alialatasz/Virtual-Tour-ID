@@ -283,25 +283,31 @@ export default function Home() {
               Jelajah <span className="text-[#D47A82] font-semibold">Sejarah</span>
             </strong>
           </div>
-          <div className="hidden md:flex items-center gap-2 text-xs font-semibold uppercase tracking-widest">
+          <div className="hidden md:flex items-center gap-2.5 text-xs font-semibold uppercase tracking-widest">
             <a
               href="#katalog-koleksi"
-              className="px-4 py-1.5 rounded-full bg-[#7B1E26]/80 border border-[#F5EBD6]/25 text-[#FAF3E3] shadow-sm transition-all"
+              data-variant="maroon"
+              data-active="true"
+              className="tactile-conic-btn px-4 py-2 rounded-xl text-[#FAF3E3]"
             >
-              Katalog Area
+              <span className="relative z-10">Katalog Area</span>
             </a>
             <Link
               href="/tour/fort-willem-i"
               onClick={() => setIsEnteringTour(true)}
-              className="px-4 py-1.5 rounded-full text-[#EADBC0]/85 hover:text-[#FAF3E3] hover:bg-[#065F46]/45 border border-transparent hover:border-[#F5EBD6]/20 transition-all"
+              data-variant="emerald"
+              data-hover-maroon="true"
+              className="tactile-conic-btn px-4 py-2 rounded-xl text-[#EADBC0] hover:text-[#FAF3E3]"
             >
-              Peta Interaktif
+              <span className="relative z-10">Peta Interaktif</span>
             </Link>
             <a
               href="#katalog-koleksi"
-              className="px-4 py-1.5 rounded-full text-[#EADBC0]/85 hover:text-[#FAF3E3] hover:bg-[#065F46]/45 border border-transparent hover:border-[#F5EBD6]/20 transition-all"
+              data-variant="emerald"
+              data-hover-maroon="true"
+              className="tactile-conic-btn px-4 py-2 rounded-xl text-[#EADBC0] hover:text-[#FAF3E3]"
             >
-              Tentang Kami
+              <span className="relative z-10">Tentang Kami</span>
             </a>
           </div>
         </nav>
@@ -315,15 +321,15 @@ export default function Home() {
           </p>
 
           <div className="flex flex-col items-center gap-6 mb-12 sm:mb-16 w-full max-w-5xl mx-auto px-4 md:px-0">
-            {/* Kotak Pencarian Glassmorphism dengan Ikon Kaca Pembesar Terlihat Jelas */}
-            <div className="w-full md:max-w-md h-12 flex items-center gap-3 px-4 rounded-2xl bg-[#061812]/48 backdrop-blur-2xl border border-[#F5EBD6]/22 shadow-[0_12px_32px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(250,243,227,0.16)] focus-within:border-[#9E2A35] transition-colors flex-shrink-0">
-              <Search className="text-[#FAF3E3]/80 w-4 h-4 flex-shrink-0 pointer-events-none" />
+            {/* Kotak Pencarian Tactile 3D Glassmorphism + Conic Glow */}
+            <div className="tactile-conic-input w-full md:max-w-md h-12 flex items-center gap-3 px-4 rounded-2xl flex-shrink-0">
+              <Search className="relative z-10 text-[#FAF3E3]/85 w-4 h-4 flex-shrink-0 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Cari cagar budaya..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-full bg-transparent text-sm focus:outline-none text-[#FAF3E3] placeholder-[#EADBC0]/60"
+                className="relative z-10 w-full h-full bg-transparent text-sm focus:outline-none text-[#FAF3E3] placeholder-[#EADBC0]/65"
               />
             </div>
 

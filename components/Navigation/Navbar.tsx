@@ -40,7 +40,7 @@ export default function Navbar({ onMenuClick, activeMenu }: Props) {
           </div>
         </Link>
         
-        {/* Desktop / PC Menu - Frosted Glassmorphism Tema Emerald, Maroon & Cream */}
+        {/* Desktop / PC Menu - Tactile 3D + Rotating Conic Stroke & Bloom Glow */}
         <ul className="hidden md:flex items-center gap-1.5 lg:gap-2.5 xl:gap-3.5">
           {menuItems.map((item) => {
             const Icon = item.icon;
@@ -49,15 +49,14 @@ export default function Navbar({ onMenuClick, activeMenu }: Props) {
               <li key={item.name}>
                 <button
                   onClick={() => handleMenuClick(item.name)}
-                  className={`group relative flex items-center justify-center gap-1.5 lg:gap-2 px-3.5 h-10 lg:px-4 lg:h-11 xl:px-5 xl:h-11 rounded-xl border backdrop-blur-2xl text-[11px] lg:text-xs xl:text-[13px] tracking-[0.09em] uppercase font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer hover:-translate-y-0.5 ${
-                    isActive
-                      ? "bg-[#7B1E26]/78 border-[#F5EBD6]/45 text-[#FAF3E3] shadow-[0_8px_24px_rgba(123,30,38,0.42),inset_0_1px_0_rgba(250,243,227,0.28)]"
-                      : "bg-[#064E3B]/74 border-[#F5EBD6]/28 hover:bg-[#047857]/80 hover:border-[#F5EBD6]/50 text-[#FAF3E3] shadow-[0_8px_24px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(250,243,227,0.22)]"
-                  }`}
+                  data-variant={isActive ? "maroon" : "emerald"}
+                  data-active={isActive ? "true" : undefined}
+                  data-hover-maroon={!isActive ? "true" : undefined}
+                  className="tactile-conic-btn group flex items-center justify-center gap-1.5 lg:gap-2 px-3.5 h-10 lg:px-4 lg:h-11 xl:px-5 xl:h-11 rounded-xl text-[11px] lg:text-xs xl:text-[13px] tracking-[0.09em] uppercase font-semibold whitespace-nowrap cursor-pointer text-[#FAF3E3]"
                 >
                   <Icon
                     className={`relative z-10 w-3.5 h-3.5 lg:w-4 lg:h-4 flex-shrink-0 transition-colors ${
-                      isActive ? "text-[#FAF3E3]" : "text-[#D47A82] group-hover:text-[#FAF3E3]"
+                      isActive ? "text-[#FAF3E3]" : "text-[#EADBC0] group-hover:text-[#FAF3E3]"
                     }`}
                   />
                   <span className="relative z-10">{item.name}</span>
