@@ -24,8 +24,23 @@ export function createTypewriterAudio() {
     channel[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
   }
 
+  const primeSilentBuffer = () => {
+    try {
+      // iOS Safari / mobile WebKit requires playing a 1-sample silent buffer inside a gesture
+      const silent = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = silent;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      // Ignore if context is closing
+    }
+  };
+
   const unlock = async (): Promise<boolean> => {
+    if (ctx.state === "closed") return false;
     if (ctx.state === "suspended") {
+      primeSilentBuffer();
       try {
         await ctx.resume();
       } catch {
@@ -33,6 +48,13 @@ export function createTypewriterAudio() {
       }
     }
     return ctx.state === "running";
+  };
+
+  const unlockSync = () => {
+    if (ctx.state === "suspended") {
+      primeSilentBuffer();
+      ctx.resume().catch(() => {});
+    }
   };
 
   const playKeystroke = (stepIndex: number) => {
@@ -145,7 +167,8 @@ export function createTypewriterAudio() {
   };
 
   const playWhoosh = () => {
-    if (ctx.state !== "running") return;
+    if (ctx.state === "closed") return;
+    unlockSync();
     const now = ctx.currentTime;
 
     // Cinematic transition whoosh on "MULAI JELAJAH" click
@@ -207,6 +230,7 @@ export function createTypewriterAudio() {
       return ctx.state === "running";
     },
     unlock,
+    unlockSync,
     playKeystroke,
     playCarriageReturn,
     playLineSweep,

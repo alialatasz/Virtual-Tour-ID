@@ -37,30 +37,60 @@ export default function Home() {
       .finally(() => setIsLoadingSites(false));
   }, []);
 
-  // Inisialisasi Web Audio mesin tik langsung saat masuk web (+ buka kunci di interaksi pertama jika diblokir browser)
+  // Inisialisasi Web Audio mesin tik langsung saat masuk web (+ buka kunci andal di HP/laptop pada interaksi valid pertama)
   useEffect(() => {
     if (!showIntro) return;
     const audio = createTypewriterAudio();
     audioRef.current = audio;
-    audio?.unlock();
+    if (!audio) return;
 
-    const handleFirstGesture = async (ev: Event) => {
+    audio.unlock();
+
+    const gestureEvents: (keyof WindowEventMap)[] = [
+      "touchstart",
+      "touchend",
+      "mousedown",
+      "click",
+      "keydown",
+    ];
+    let unlocking = false;
+
+    const detachListeners = () => {
+      gestureEvents.forEach((evt) =>
+        window.removeEventListener(evt, handleGestureUnlock, true)
+      );
+    };
+
+    const handleGestureUnlock = async (ev: Event) => {
+      const current = audioRef.current;
+      if (!current || current.isRunning) {
+        detachListeners();
+        return;
+      }
+      if (unlocking) return;
+      unlocking = true;
+
       const target = ev.target as HTMLElement | null;
-      if (target?.closest("button") || !audioRef.current) return;
-      const wasLocked = !audioRef.current.isRunning;
-      const ok = await audioRef.current.unlock();
-      if (ok && wasLocked) {
-        setTypeRunId((r) => r + 1);
+      const wasLocked = !current.isRunning;
+      current.unlockSync();
+      const ok = await current.unlock();
+      unlocking = false;
+
+      if (ok) {
+        detachListeners();
+        if (wasLocked && !target?.closest("button")) {
+          setTypeRunId((r) => r + 1);
+        }
       }
     };
 
-    window.addEventListener("pointerdown", handleFirstGesture, { once: true });
-    window.addEventListener("keydown", handleFirstGesture, { once: true });
+    gestureEvents.forEach((evt) =>
+      window.addEventListener(evt, handleGestureUnlock, { capture: true, passive: true })
+    );
 
     return () => {
-      window.removeEventListener("pointerdown", handleFirstGesture);
-      window.removeEventListener("keydown", handleFirstGesture);
-      audio?.dispose();
+      detachListeners();
+      audio.dispose();
       audioRef.current = null;
     };
   }, [showIntro]);
@@ -112,11 +142,11 @@ export default function Home() {
     };
   }, [showIntro, typeRunId]);
 
-  const handleStart = async () => {
+  const handleStart = () => {
     const activeAudio = audioRef.current;
     audioRef.current = null;
     if (activeAudio) {
-      await activeAudio.unlock();
+      activeAudio.unlockSync();
       activeAudio.playWhoosh();
       setTimeout(() => activeAudio.dispose(), 900);
     }
